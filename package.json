@@ -8,6 +8,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "test:gateway": "node --test tests/apiGateway.test.mjs",
+    "test:chat": "node --test tests/chat.test.mjs",
     "test:gateway:integration": "node --test tests/gatewayDemo.test.mjs",
     "postinstall": "nuxt prepare"
   },

@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { saveChatBeforeLogout } from '../utils/chatLogout'
 
 export interface Company {
   id: string;
@@ -37,8 +38,11 @@ export const useWalletStore = defineStore('wallet', {
     walletAddress: '4564',
     balance: 0,
     isConnected: false,
+    logoutPending: false,
+    logoutError: '',
     userInfo: {
       account: 'admin_user_001',
+      level: null as number | null,
       phone: '0912-345-678',
       email: 'user.crypto@blockchain.com',
       address: '台北市信義區區塊鏈大道 1 號',
@@ -110,10 +114,20 @@ export const useWalletStore = defineStore('wallet', {
       this.walletAddress = '0x71C7656EC7ab88b098defB751B7401B5f6d8976F';
       this.balance = 100.5;
     },
-    disconnect() {
-      this.isConnected = false;
-      this.walletAddress = '';
-      this.balance = 0;
+    async disconnect() {
+      if (this.logoutPending) return;
+      this.logoutPending = true;
+      this.logoutError = '';
+      try {
+        await saveChatBeforeLogout();
+        this.isConnected = false;
+        this.walletAddress = '';
+        this.balance = 0;
+      } catch {
+        this.logoutError = '聊天紀錄尚未確認儲存，請重新連線後再試登出。';
+      } finally {
+        this.logoutPending = false;
+      }
     },
   }
 })

@@ -5,6 +5,7 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   runtimeConfig: {
     public: {
+      chatSocketUrl: 'ws://localhost:8080/ws/chat',
       // 可透過 NUXT_PUBLIC_API_BASE 改為實際後端網址。
       apiBase: '/api/demo',
     },
