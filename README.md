@@ -1,68 +1,5 @@
 # 區塊鏈前端專案
 
-## 2026-11-12 更新：Ollama 聊天、長期記憶與 RAG 資料設計
-
-已加入登入後顯示的右下角 AI 聊天室，透過 Spring Boot `/ws/chat` 連接本機 Ollama，逐段顯示模型回覆。預設模型為 `qwen2.5-coder:7b`。
-
-### 已完成功能
-
-- 聊天室支援縮小、重新連線、串流回覆及錯誤提示。
-- 登入時讀取歷史主題，並將最近一段對話恢復至後端 WebSocket Session；可選取其他主題接續聊天。
-- 歷史主題為可拖曳的獨立浮窗，支援方向鍵移動、畫面邊界限制、搜尋、類別篩選、分頁與新對話。
-- 背景傳送帳號、`level`、錢包地址及連線狀態；採明確欄位白名單，排除密碼與 Token。模擬登入未取得實際等級時為 `null`。
-- 每輪問答做 MySQL 檢查點；登出等待後端儲存成功，再清除 Session 與登入狀態。失敗時保留登入並提示重試。
-- 後端保存每段對話及每次詢問的類別、主要索引、訊息狀態與時間。分類目前採關鍵字規則，可手動選主題類別，並非 AI 語意分類。
-- 已建立 RAG 知識庫、文件、段落及向量四張表；目前完成資料結構，尚未接入聊天室檢索或產生 embedding。
-
-### 本機啟動
-
-後端專案：[sprinboot_Eth2.0_BlockChain](https://github.com/LeoChanel33/sprinboot_Eth2.0_BlockChain)。先依後端 README 準備 MySQL、套用聊天與 RAG 建表 SQL，並啟動 Ollama 與 Spring Boot。
-
-```powershell
-# 後端專案根目錄
-.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local'
-
-# 本前端專案根目錄
-npm.cmd ci
-npm.cmd run dev
-```
-
-開啟 <http://localhost:3000/blockMain>，點選登入／連接錢包。若尚未安裝預設模型，先執行 `ollama pull qwen2.5-coder:7b`。
-
-前端可用 `NUXT_PUBLIC_CHAT_SOCKET_URL` 覆寫預設 `ws://localhost:8080/ws/chat`；參考 [.env.example](.env.example)。HTTPS 部署時需使用 `wss://`，並設定反向代理 WebSocket Upgrade 與後端 Origin 白名單。
-
-### 記憶儲存與限制
-
-| 項目 | 目前實作 |
-| --- | --- |
-| 短期上下文 | 後端 WebSocket Session attributes；至多 200 則、約 100000 字元 |
-| 每次模型輸入 | 最近至多 20 則完整訊息；歷史加問題約 48000 字元，並非精確 token 限制 |
-| 長期歷史 | MySQL `chat_memory_conversation`、`chat_memory_message` |
-| 閒置連線 | 30 分鐘後關閉；每次推論上限 120 秒 |
-| 使用者偏好 | 恢復對話時帶入既有內容，尚未自動提煉跨主題偏好 |
-| Redis | 尚未用於聊天記憶；後端已有套件與設定，遷移仍需實作 |
-| Kafka | 尚未用於聊天事件／摘要處理；local profile 停用既有 listener |
-
-目前錢包登入仍為前端模擬。本機歷史以帳號加瀏覽器隨機識別碼隔離，識別碼保存在 localStorage；清除瀏覽器資料或換裝置不會自動恢復同一份歷史。這不是正式帳號驗證，不能公開部署或用於多人共用電腦；正式使用須接上伺服器 Principal。前端提供的帳號等級不能作為資料存取權限。
-
-### 驗證與文件
-
-```powershell
-npm.cmd run test:chat
-npm.cmd run test:gateway
-npm.cmd run test:gateway:integration # 需先完成 build
-npm.cmd run build
-```
-
-聊天測試使用 Node 22.13 以上與 Vue renderer，驗證歷史恢復、拖曳邊界與鍵盤操作、串流及登出儲存等待；不是瀏覽器視覺測試。另已實測 WebSocket → Ollama → MySQL 的保存與再次登入恢復流程。
-
-- [聊天 Session、歷史與協定](docs/chat-memory.md)
-- [聊天連線與模型設定](docs/chat.md)
-- [RAG 資料設計](docs/rag-design.md)／[RAG SQL](docs/rag-schema.sql)
-- [後端實作與安裝來源](docs/chat-backend/)；實際執行的服務位於後端儲存庫。
-
-未來可將短期記憶移至 Redis（保留 TTL 與容量限制），並以 Kafka 處理背景摘要與偏好整理；這兩項尚未實作。
-
 ## 專案架構規劃
 
 以下為整體系統的規劃架構；目前儲存庫的 Nuxt 前端程式位於 `app/`，示範 API 位於 `server/`。
@@ -196,3 +133,66 @@ npm.cmd run build
    - **功能驗證**：5 項中介站測試與 1 項整合測試通過，並完成 Nuxt 正式建置驗證。
    - **修改紀錄**：整理[本日完整修改紀錄](docs/changes-2026-10-27.md)，說明功能、檔名調整與驗證方式。
    - **使用文件**：補充[中介站使用方式](docs/api-gateway.md)與[檔案命名規則](docs/file-naming.md)，供後續擴充參考。
+
+## 📅 2026.11.12 更新日誌：Ollama 聊天、長期記憶與 RAG 資料設計
+
+已加入登入後顯示的右下角 AI 聊天室，透過 Spring Boot `/ws/chat` 連接本機 Ollama，逐段顯示模型回覆。預設模型為 `qwen2.5-coder:7b`。
+
+1. 🤖 **聊天功能與歷史紀錄**
+
+   - 聊天室支援縮小、重新連線、串流回覆及錯誤提示。
+   - 登入時讀取歷史主題，並將最近一段對話恢復至後端 WebSocket Session；可選取其他主題接續聊天。
+   - 歷史主題為可拖曳的獨立浮窗，支援方向鍵移動、畫面邊界限制、搜尋、類別篩選、分頁與新對話。
+   - 背景傳送帳號、`level`、錢包地址及連線狀態；採明確欄位白名單，排除密碼與 Token。模擬登入未取得實際等級時為 `null`。
+   - 每輪問答做 MySQL 檢查點；登出等待後端儲存成功，再清除 Session 與登入狀態。失敗時保留登入並提示重試。
+   - 後端保存每段對話及每次詢問的類別、主要索引、訊息狀態與時間。分類目前採關鍵字規則，可手動選主題類別，並非 AI 語意分類。
+   - 已建立 RAG 知識庫、文件、段落及向量四張表；目前完成資料結構，尚未接入聊天室檢索或產生 embedding。
+
+2. 🚀 **本機啟動與連線設定**
+
+   後端專案：[sprinboot_Eth2.0_BlockChain](https://github.com/LeoChanel33/sprinboot_Eth2.0_BlockChain)。先依後端 README 準備 MySQL、套用聊天與 RAG 建表 SQL，並啟動 Ollama 與 Spring Boot。
+
+   ```powershell
+   # 後端專案根目錄
+   .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local'
+
+   # 本前端專案根目錄
+   npm.cmd ci
+   npm.cmd run dev
+   ```
+
+   開啟 <http://localhost:3000/blockMain>，點選登入／連接錢包。若尚未安裝預設模型，先執行 `ollama pull qwen2.5-coder:7b`。
+
+   前端可用 `NUXT_PUBLIC_CHAT_SOCKET_URL` 覆寫預設 `ws://localhost:8080/ws/chat`；參考 [.env.example](.env.example)。HTTPS 部署時需使用 `wss://`，並設定反向代理 WebSocket Upgrade 與後端 Origin 白名單。
+
+3. 💾 **記憶儲存與實作限制**
+
+   | 項目 | 目前實作 |
+   | --- | --- |
+   | 短期上下文 | 後端 WebSocket Session attributes；至多 200 則、約 100000 字元 |
+   | 每次模型輸入 | 最近至多 20 則完整訊息；歷史加問題約 48000 字元，並非精確 token 限制 |
+   | 長期歷史 | MySQL `chat_memory_conversation`、`chat_memory_message` |
+   | 閒置連線 | 30 分鐘後關閉；每次推論上限 120 秒 |
+   | 使用者偏好 | 恢復對話時帶入既有內容，尚未自動提煉跨主題偏好 |
+   | Redis | 尚未用於聊天記憶；後端已有套件與設定，遷移仍需實作 |
+   | Kafka | 尚未用於聊天事件／摘要處理；local profile 停用既有 listener |
+
+   目前錢包登入仍為前端模擬。本機歷史以帳號加瀏覽器隨機識別碼隔離，識別碼保存在 localStorage；清除瀏覽器資料或換裝置不會自動恢復同一份歷史。這不是正式帳號驗證，不能公開部署或用於多人共用電腦；正式使用須接上伺服器 Principal。前端提供的帳號等級不能作為資料存取權限。
+
+4. ✅ **驗證與使用文件**
+
+   ```powershell
+   npm.cmd run test:chat
+   npm.cmd run test:gateway
+   npm.cmd run test:gateway:integration # 需先完成 build
+   npm.cmd run build
+   ```
+
+   聊天測試使用 Node 22.13 以上與 Vue renderer，驗證歷史恢復、拖曳邊界與鍵盤操作、串流及登出儲存等待；不是瀏覽器視覺測試。另已實測 WebSocket → Ollama → MySQL 的保存與再次登入恢復流程。
+
+   - [聊天 Session、歷史與協定](docs/chat-memory.md)
+   - [聊天連線與模型設定](docs/chat.md)
+   - [RAG 資料設計](docs/rag-design.md)／[RAG SQL](docs/rag-schema.sql)
+   - [後端實作與安裝來源](docs/chat-backend/)；實際執行的服務位於後端儲存庫。
+
+   未來可將短期記憶移至 Redis（保留 TTL 與容量限制），並以 Kafka 處理背景摘要與偏好整理；這兩項尚未實作。
