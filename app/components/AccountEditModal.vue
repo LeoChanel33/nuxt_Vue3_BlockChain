@@ -76,7 +76,7 @@ const saveProfile = () => {
         
         <div class="modal-body">
           <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
-            <button type="button" style="padding: 6px 12px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: white; border-radius: 6px; cursor: pointer; font-size: 0.85rem;" @click="loadData">🔄 帶出資料</button>
+            <button type="button" class="action-btn load-btn" @click="loadData">帶出資料 <span aria-hidden="true">↻</span></button>
           </div>
 
           <div class="form-group-row">

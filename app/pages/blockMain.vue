@@ -1,220 +1,756 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useWalletStore } from '~/stores/wallet'
+import type { BlockchainBlock } from '../../shared/types/blockchain'
 import QueryTransfer from './queryTransfer.vue'
 import AccountResModal from './accountResModal.vue'
 import '../css/blockMain.css'
+import '../css/workspaceMotion.css'
 
+useSeoMeta({
+  title: '交易工作空間 — NEXUS',
+  description: '集中管理錢包、合作帳戶與交易資訊。'
+})
 const walletStore = useWalletStore()
-
-// 標註非同步函式的回傳型別為 Promise<void>
-const handleLogin = async (): Promise<void> => {
-  await walletStore.connectWallet()
-}
-
-// === 定義表單變數 (與畫面上的 input 雙向綁定) ===
-// 明確標註基本型別。雖然 Vue 會自動推斷 ref('') 是 string，但寫明 <string> 能讓程式碼意圖更清晰
-const partnerCompany = ref<string>('') 
-const senderAccount = ref<string>('')
-const receiverAccount = ref<string>('')
-// 當初始值為 null 或空陣列 [] 時，務必加上聯合型別 <number | null>，否則 TS 會將其推斷為 any 型別
+const gateway = useApiGateway()
+const partnerCompany = ref('')
+const senderAccount = ref('')
+const receiverAccount = ref('')
 const transferAmount = ref<number | null>(null)
-const searchHash = ref<string>('')
-
-// 自動帶入登入者的錢包地址作為發送帳號
-watch(() => walletStore.walletAddress, (newAddress) => {
-  senderAccount.value = newAddress || ''
-}, { immediate: true })
-
-// 當錢包斷線時，自動清空表單已選擇的資料
-watch(() => walletStore.isConnected, (connected) => {
-  if (!connected) {
-    partnerCompany.value = ''
-    receiverAccount.value = ''
-  }
-})
-
-// === 動態計算連動的特約帳號清單 ===
-const availableVipAccounts = computed(() => {
-  if (!partnerCompany.value) return []
-  return walletStore.vipAccounts
-    // 1. 強制轉字串比對，避免型別不一致導致過濾失敗
-    .filter(g => String(g.companyId) === String(partnerCompany.value))
-    .flatMap(g => {
-      // 2. 確保 accounts 存在，並帶入外層特約帳號的名稱 (vipName) 供選單顯示
-      return (g.accounts || []).map(acc => ({
-        ...acc,
-        vipName: g.name
+const searchHash = ref('')
+const showModal = ref(false)
+const showAccountEditModal = ref(false)
+const showSpecialStoreModal = ref(false)
+const showAccountResModal = ref(false)
+const receiverValidationMsg = ref('')
+const isReceiverValid = ref(false)
+const formMessage = ref('')
+const preview = ref<HTMLDialogElement>()
+const copied = ref(false)
+const copyMessage = ref('')
+const block = ref<BlockchainBlock | null>(null)
+const blockPending = ref(false)
+const blockError = ref('')
+const queryResult = ref<BlockchainBlock | null>(null)
+const queryPending = ref(false)
+const queryError = ref('')
+const availableVipAccounts = computed(() =>
+  walletStore.vipAccounts
+    .filter((group) => String(group.companyId) === partnerCompany.value)
+    .flatMap((group) =>
+      (group.accounts || []).map((account) => ({
+        ...account,
+        vipName: group.name
       }))
-    })
-})
-
-// === 定義 Modal 彈窗的開關狀態 ===
-const showModal = ref<boolean>(false)
-const showAccountEditModal = ref<boolean>(false)
-const showSpecialStoreModal = ref<boolean>(false)
-const showAccountResModal = ref<boolean>(false)
-
-// 接收帳號驗證狀態
-const receiverValidationMsg = ref<string>('')
-const isReceiverValid = ref<boolean>(false)
-
-// 監聽接收帳號變動，自動清除驗證訊息
+    )
+)
+const formattedBalance = computed(() =>
+  walletStore.balance.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4
+  })
+)
+const accountCount = computed(
+  () =>
+    walletStore.agreedAccounts.length +
+    walletStore.vipAccounts.reduce(
+      (count, group) => count + group.accounts.length,
+      0
+    )
+)
+const recipientName = computed(
+  () =>
+    [
+      ...walletStore.agreedAccounts,
+      ...walletStore.vipAccounts.flatMap((group) => group.accounts)
+    ].find(
+      (account) =>
+        account.address.toLowerCase() ===
+        receiverAccount.value.trim().toLowerCase()
+    )?.name || '接收帳戶'
+)
+watch(
+  () => walletStore.walletAddress,
+  (address) => {
+    senderAccount.value = address || ''
+  },
+  { immediate: true }
+)
+watch(
+  () => walletStore.isConnected,
+  (connected) => {
+    if (!connected) {
+      partnerCompany.value = ''
+      receiverAccount.value = ''
+      transferAmount.value = null
+      formMessage.value = ''
+      preview.value?.close()
+    }
+  }
+)
 watch(receiverAccount, () => {
   receiverValidationMsg.value = ''
   isReceiverValid.value = false
+  formMessage.value = ''
 })
-
-// === 呼叫各種行為 (Actions) ===
-// 驗證接收帳號
-const verifyAccount = (): void => {
-  if (!receiverAccount.value) {
+watch(partnerCompany, () => {
+  receiverAccount.value = ''
+})
+const handleLogin = async () => {
+  await walletStore.connectWallet()
+}
+const verifyAccount = () => {
+  if (!receiverAccount.value.trim()) {
+    receiverValidationMsg.value = '請先輸入或選擇接收帳號。'
     isReceiverValid.value = false
-    receiverValidationMsg.value = '⚠️ 請先輸入或選擇接收帳號'
     return
   }
-  
-  const addressToVerify = receiverAccount.value.trim().toLowerCase()
-  
-  // 在約定帳戶與特約帳戶中尋找該地址
-  let foundAccount = walletStore.agreedAccounts.find(a => a.address.toLowerCase() === addressToVerify)
-  if (!foundAccount) {
-    const allVipAccounts = walletStore.vipAccounts.flatMap(v => v.accounts)
-    foundAccount = allVipAccounts.find(a => a.address.toLowerCase() === addressToVerify)
-  }
-
-  if (foundAccount) {
-    isReceiverValid.value = true
-    receiverValidationMsg.value = `✅ 帳號正確 - 名稱: ${foundAccount.name} | Account: ${foundAccount.account || '未設定'}`
-  } else {
-    isReceiverValid.value = false
-    receiverValidationMsg.value = '❌ 找不到此接收帳號或非約定/特約帳戶'
-  }
+  isReceiverValid.value = !![
+    ...walletStore.agreedAccounts,
+    ...walletStore.vipAccounts.flatMap((group) => group.accounts)
+  ].find(
+    (account) =>
+      account.address.toLowerCase() ===
+      receiverAccount.value.trim().toLowerCase()
+  )
+  receiverValidationMsg.value = isReceiverValid.value
+    ? `已核對 · ${recipientName.value}`
+    : '此地址不在約定或特約帳戶中，請重新確認。'
 }
-
-const executeTransfer = (): void => {
+const executeTransfer = () => {
+  formMessage.value = ''
   if (!walletStore.isConnected) {
-    alert("❌ 請先點擊右上角連線錢包！")
+    formMessage.value = '請先連接錢包。'
     return
   }
   if (!isReceiverValid.value) {
-    alert("⚠️ 接收帳號尚未確認或格式錯誤，請先點擊「帳號確認」！")
+    formMessage.value = '請先驗證接收帳號。'
     return
   }
-  if (!transferAmount.value || transferAmount.value <= 0) {
-    alert("⚠️ 請輸入大於 0 的正確轉帳金額！")
+  if (
+    !transferAmount.value ||
+    !Number.isFinite(transferAmount.value) ||
+    transferAmount.value <= 0
+  ) {
+    formMessage.value = '請輸入大於 0 的有效轉帳金額。'
     return
   }
-  
-  // 成功發起的模擬通知
-  alert(`✅ 準備發起交易！\n發送方: ${walletStore.shortAddress}\n接收方: ${receiverAccount.value}\n金額: ${transferAmount.value} CORE`)
-  // 實際應用時，這裡會呼叫： walletStore.sendTransaction(receiverAccount.value, transferAmount.value)
+  preview.value?.showModal()
 }
-
-const handleUserRegister = (userData: any): void => {
-  console.log('取得的註冊資料：', userData)
+const copyAddress = async () => {
+  copyMessage.value = ''
+  try {
+    await navigator.clipboard.writeText(walletStore.walletAddress)
+    copied.value = true
+    copyMessage.value = '錢包地址已複製'
+  } catch {
+    copyMessage.value = '無法自動複製，請選取下方地址。'
+  }
+}
+async function refreshBlock() {
+  if (blockPending.value) return
+  blockPending.value = true
+  blockError.value = ''
+  try {
+    block.value = await gateway.call({
+      module: 'block',
+      params: { blockNumber: 'latest' }
+    })
+  } catch {
+    blockError.value = '暫時無法取得區塊資訊，請稍後重試。'
+  } finally {
+    blockPending.value = false
+  }
+}
+async function queryBlock() {
+  if (queryPending.value) return
+  queryError.value = ''
+  queryResult.value = null
+  const value = searchHash.value.trim()
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    queryError.value = '請輸入有效的區塊編號（0 或正整數）。'
+    return
+  }
+  queryPending.value = true
+  try {
+    queryResult.value = await gateway.call({
+      module: 'block',
+      params: { blockNumber: Number(value) }
+    })
+  } catch {
+    queryError.value = '查詢失敗，請稍後重試。'
+  } finally {
+    queryPending.value = false
+  }
+}
+const handleUserRegister = () => {
   showAccountResModal.value = false
-  alert('註冊成功！')
 }
+const goToTransfer = () => {
+  document.querySelector('#transfer-panel')?.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'instant'
+      : 'smooth',
+    block: 'start'
+  })
+}
+onMounted(refreshBlock)
 </script>
 
 <template>
-<div class="blockmain_body">
-    <header class="blockmain_card header-nav">
-        <div class="blockmain_header-content">
-            <div class="header-left">
-                <h1>🌐 CORE V3.1 - 區塊鏈控制台</h1>
-                <p class="header-subtitle-text">請連線您的帳戶以進行交易，或瀏覽公共網絡數據。</p>
-            </div>
-            
-            <div id="auth-status" class="header-right">
-                <span v-if="!walletStore.isConnected" class="status-text">未偵測到使用者連線</span>
-                <span v-else class="status-text">已連線: {{ walletStore.shortAddress }} | 餘額: {{ walletStore.balance }} CORE</span>
-                <div class="header-buttons">
-                    <a href="admin_super.html" class="admin-link-btn">[管理員登入]</a>
-                    <button v-if="!walletStore.isConnected" class="login-btn" @click="showAccountResModal = true" style="background-color: #67c23a; border-color: #67c23a;">👤 註冊</button>
-                    <button v-if="walletStore.isConnected" class="query-btn" @click="showAccountEditModal = true">📝 編輯帳號</button>
-                    <button v-if="walletStore.isConnected" class="query-btn" @click="showSpecialStoreModal = true">⚙️ 編輯特約帳號</button>
-                    <button v-if="walletStore.isConnected" class="query-btn" @click="showModal = true">📋 查詢交易紀錄</button>
-                    <QueryTransfer :isOpen="showModal" @close="showModal = false" />
-                    <AccountEditModal :isOpen="showAccountEditModal" @close="showAccountEditModal = false" />
-                    <SpecialStoreModal :isOpen="showSpecialStoreModal" @close="showSpecialStoreModal = false" />
-                    <AccountResModal v-model:isVisible="showAccountResModal" @register="handleUserRegister" />
-
-                    <button v-if="!walletStore.isConnected" class="login-btn" @click="handleLogin">登入/連線錢包</button>
-                    <button v-else class="login-btn" @click="walletStore.disconnect()">中斷連線</button>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <div class="blockmain_container">
-        <div class="blockmain-content">
-            <div class="blockmain_card card-fixed-height">
-                <h2>💸 節點交易介面:{{ walletStore.shortAddress }} | 餘額: {{ walletStore.balance }}</h2>
-                
-                <label>特約合作公司 (Partner Company):</label>
-                <!-- 切換公司時，同時將已選擇的特約帳號清空 -->
-                <select id="company-select" class="vip-select" v-model="partnerCompany" @change="receiverAccount = ''" :disabled="!walletStore.isConnected" :style="{ opacity: walletStore.isConnected ? 1 : 0.7, cursor: walletStore.isConnected ? 'auto' : 'not-allowed' }">
-                    <option value="">{{ walletStore.isConnected ? '-- 選擇合作夥伴 --' : '-- 請先連線錢包 --' }}</option>
-                    <option v-for="comp in walletStore.companies" :key="comp.id" :value="comp.id">
-                        {{ comp.name }}
-                    </option>
-                </select>
-
-                <label>可選擇的特約帳號 (VIP Accounts):</label>
-                <select id="friend-select" class="vip-select" v-model="receiverAccount" :disabled="!walletStore.isConnected" :style="{ opacity: walletStore.isConnected ? 1 : 0.7, cursor: walletStore.isConnected ? 'auto' : 'not-allowed' }">
-                    <option value="">{{ walletStore.isConnected ? '-- 請選擇特約帳號 --' : '-- 請先連線錢包 --' }}</option>
-                    <option v-for="(acc, index) in availableVipAccounts" :key="index" :value="acc.address">
-                        [{{ acc.vipName }}] {{ acc.name }} ({{ acc.address.slice(0,10) }}...)
-                    </option>
-                </select>
-
-                <hr class="divider">
-
-                <label for="sender-account">發送帳號 (From):</label>
-                <input type="text" id="sender-account" placeholder="請先登入" v-model="senderAccount" disabled style="opacity: 0.7; cursor: not-allowed;">
-
-                <label for="receiver-account">接收帳號 (To):</label>
-                <div class="input-with-btn" style="margin-bottom: 8px;">
-                    <input type="text" id="receiver-account" placeholder="輸入地址或從上方特約清單選取" v-model="receiverAccount" style="margin-bottom: 0;">
-                    <button class="verify-btn" @click="verifyAccount">帳號確認</button>
-                </div>
-                <div v-if="receiverValidationMsg" :style="{ color: isReceiverValid ? '#10b981' : '#ef4444', fontWeight: 'bold', fontSize: '0.9rem', marginBottom: '18px' }">
-                    {{ receiverValidationMsg }}
-                </div>
-
-                <label for="amount">轉帳金額 (AMOUNT):</label>
-                <input type="number" id="amount" placeholder="輸入 CORE 單位數量" min="0" step="0.0001" v-model="transferAmount">
-
-                <button id="transfer-btn" @click="executeTransfer">發起加密交易 (EXECUTE)</button>
-            </div>
-        </div>
-
-        <div class="blockmain-side-content">
-            <div class="blockmain_card card-fixed-height">
-                <h2>⛏️ 現行區塊串流 <span id="current-block-number">#12345</span></h2>
-                <div class="block-display" id="current-block-data">
-                    <pre>[INIT] 連線至主網...
-區塊數據將在此處持續刷新...</pre>
-                </div>
-                <small style="display: block; margin-top: 10px; color: var(--text-color); opacity: 0.7;">狀態: 線上 / 延遲: 0.5s</small>
-            </div>
-        </div>
-        
-        <div class="full-width">
-            <div class="blockmain-card">
-                <h2>🔎 數據鏈條調閱</h2>
-                <label for="query-input">區塊索引號或交易 Hash:</label>
-                <div style="display: flex; gap: 10px;">
-                    <input type="text" id="query-input" placeholder="例如: Block# 12345 或 0x5aef...f89b" style="margin-bottom: 0;" v-model="searchHash">
-                    <button style="background-color: var(--primary-color); flex-shrink: 0;">執行查詢</button>
-                </div>
-                <div class="block-display" style="margin-top: 10px; color: #6a8dff;">
-                    <pre id="query-result">// 查詢結果: 尚無資料輸入 {{ searchHash ? `(${searchHash})` : '' }}</pre>
-                </div>
-            </div>
-        </div>
+  <div class="blockmain_body workspace">
+    <div class="workspace-ambient" aria-hidden="true">
+      <WorkspaceBackdrop />
     </div>
-</div>
+    <a class="workspace-skip" href="#workspace-main">跳至交易工作空間</a>
+    <aside class="trade-sidebar">
+      <AmbientScene variant="lattice" tone="dark" class="sidebar-ambient" />
+      <NuxtLink to="/" class="trade-brand" aria-label="NEXUS 首頁"
+        ><svg viewBox="0 0 32 36" fill="none" aria-hidden="true">
+          <path
+            d="M3 31V5L29 31V5M3 18L16 5L29 18L16 31Z"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linejoin="round"
+          /></svg
+        ><span>NEXUS<sup>®</sup></span></NuxtLink
+      >
+      <div class="sidebar-caption">YOUR WORKSPACE</div>
+      <nav class="trade-navigation" aria-label="交易平台導覽">
+        <a class="is-active" href="#workspace-main" aria-current="page"
+          ><NexusIcon name="grid" />總覽<span class="nav-active-dot"
+        /></a>
+        <button @click="goToTransfer">
+          <NexusIcon name="transfer" />資產轉帳
+        </button>
+        <button :disabled="!walletStore.isConnected" @click="showModal = true">
+          <NexusIcon name="history" />交易紀錄
+        </button>
+        <button
+          :disabled="!walletStore.isConnected"
+          @click="showAccountEditModal = true"
+        >
+          <NexusIcon name="wallet" />帳戶管理
+        </button>
+        <button
+          :disabled="!walletStore.isConnected"
+          @click="showSpecialStoreModal = true"
+        >
+          <NexusIcon name="users" />合作帳戶
+        </button>
+      </nav>
+      <div class="sidebar-divider" />
+      <NuxtLink to="/blockAdmin" class="sidebar-secondary"
+        ><NexusIcon name="shield" :size="18" />管理員入口<NexusIcon
+          name="external"
+          :size="13"
+      /></NuxtLink>
+      <NuxtLink to="/" class="sidebar-secondary"
+        ><NexusIcon name="external" :size="18" />探索 NEXUS</NuxtLink
+      >
+      <div class="sidebar-bottom">
+        <div class="sidebar-note">
+          <span class="sidebar-note-symbol">✳</span
+          ><span>Intelligence.<br />Connected.</span>
+          <p>智慧與信任，<br />在這裡交會。</p>
+        </div>
+        <div class="sidebar-profile">
+          <span class="profile-avatar">{{
+            walletStore.isConnected ? 'N' : 'G'
+          }}</span>
+          <div>
+            <strong>{{
+              walletStore.isConnected
+                ? walletStore.userInfo.account
+                : '訪客工作空間'
+            }}</strong><span>{{
+              walletStore.isConnected ? '錢包已連接' : '連接錢包以開始'
+            }}</span>
+          </div>
+          <button
+            v-if="walletStore.isConnected"
+            class="sidebar-logout"
+            :disabled="walletStore.logoutPending"
+            aria-label="中斷錢包連線"
+            @click="walletStore.disconnect()"
+          >
+            <NexusIcon name="logout" :size="17" />
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="trade-shell">
+      <header class="trade-topbar">
+        <div class="trade-breadcrumb">
+          <span>工作空間</span><NexusIcon name="chevron" :size="12" /><strong
+            >總覽</strong
+          >
+        </div>
+        <div class="topbar-actions">
+          <span class="workspace-demo"><i />示範工作空間</span>
+          <button
+            v-if="!walletStore.isConnected"
+            class="trade-primary topbar-connect"
+            @click="handleLogin"
+          >
+            <NexusIcon name="wallet" :size="17" />連接錢包</button
+          ><span v-else class="connected-pill"
+            ><i />{{ walletStore.shortAddress }}</span
+          >
+        </div>
+      </header>
+      <main id="workspace-main" class="trade-main">
+        <div class="workspace-welcome">
+          <div>
+            <div class="trade-eyebrow">A CLEARER WAY TO CONNECT</div>
+            <h1>每一筆轉移，都從容。</h1>
+            <p>你的資產、合作夥伴與鏈上資訊，盡在此處。</p>
+          </div>
+          <button
+            v-if="!walletStore.isConnected"
+            class="trade-register"
+            @click="showAccountResModal = true"
+          >
+            建立帳戶<NexusIcon name="plus" :size="16" /></button
+          ><button
+            v-else
+            class="trade-register"
+            @click="showAccountEditModal = true"
+          >
+            管理我的帳戶<NexusIcon name="arrow" :size="16" />
+          </button>
+        </div>
+        <section class="wallet-overview" aria-label="錢包總覽">
+          <TradingBackdrop />
+          <div class="wallet-overview-shade" />
+          <div class="wallet-hero-content">
+            <span class="wallet-caption"
+              ><NexusIcon name="wallet" :size="17" />可用資產<span
+                class="wallet-demo-label"
+                >DEMO WALLET</span
+              ></span
+            >
+            <div class="wallet-balance">
+              {{ walletStore.isConnected ? formattedBalance : '—'
+              }}<span>CORE</span>
+            </div>
+            <div class="wallet-address-row">
+              <span>{{
+                walletStore.isConnected
+                  ? walletStore.shortAddress
+                  : '連接錢包，開啟你的工作空間'
+              }}</span><button
+                v-if="walletStore.isConnected"
+                :aria-label="copied ? '再次複製錢包地址' : '複製錢包地址'"
+                @click="copyAddress"
+              >
+                <NexusIcon :name="copied ? 'check' : 'copy'" :size="14" />
+              </button>
+            </div>
+            <div class="wallet-hero-actions">
+              <button
+                class="wallet-transfer-link"
+                @click="
+                  walletStore.isConnected ? goToTransfer() : handleLogin()
+                "
+              >
+                {{ walletStore.isConnected ? '開始轉帳' : '連接錢包'
+                }}<NexusIcon name="arrow" :size="17" /></button
+              ><button
+                v-if="walletStore.isConnected"
+                class="wallet-history-link"
+                @click="showModal = true"
+              >
+                查看交易紀錄<NexusIcon name="external" :size="13" />
+              </button>
+            </div>
+            <p v-if="copyMessage" class="wallet-copy-message" role="status">
+              {{ copyMessage }}
+            </p>
+            <code v-if="copyMessage && !copied" class="wallet-full-address">{{
+              walletStore.walletAddress
+            }}</code>
+          </div>
+          <div class="wallet-art-label" aria-hidden="true">
+            <span>CONNECTED ASSETS</span><span>AI × BLOCKCHAIN</span>
+          </div>
+        </section>
+        <div class="workspace-metrics">
+          <div class="metric">
+            <span class="metric-icon"><NexusIcon name="shield" /></span>
+            <div>
+              <span>錢包狀態</span
+              ><strong :class="{ 'metric-connected': walletStore.isConnected }"
+                >{{ walletStore.isConnected ? '已連接' : '尚未連接'
+                }}<i v-if="walletStore.isConnected"
+              /></strong>
+            </div>
+            <span class="metric-detail">{{
+              walletStore.isConnected ? 'READY TO EXPLORE' : 'CONNECT TO START'
+            }}</span>
+          </div>
+          <div class="metric">
+            <span class="metric-icon"><NexusIcon name="users" /></span>
+            <div>
+              <span>合作夥伴</span
+              ><strong
+                >{{
+                  walletStore.isConnected
+                    ? String(walletStore.companies.length).padStart(2, '0')
+                    : '—'
+                }}<small>家公司</small></strong
+              >
+            </div>
+            <span class="metric-detail">YOUR CONNECTIONS</span>
+          </div>
+          <div class="metric">
+            <span class="metric-icon"><NexusIcon name="wallet" /></span>
+            <div>
+              <span>已整理帳戶</span
+              ><strong
+                >{{
+                  walletStore.isConnected
+                    ? String(accountCount).padStart(2, '0')
+                    : '—'
+                }}<small>個帳戶</small></strong
+              >
+            </div>
+            <span class="metric-detail">TRUSTED RECIPIENTS</span>
+          </div>
+        </div>
+        <div class="trade-content-grid">
+          <section
+            id="transfer-panel"
+            class="trade-panel transfer-panel"
+            aria-labelledby="transfer-title"
+          >
+            <AmbientScene variant="contours" class="panel-ambient" />
+            <div class="panel-heading">
+              <div>
+                <span class="trade-eyebrow">MOVE WITH CONFIDENCE</span>
+                <h2 id="transfer-title">資產轉帳</h2>
+              </div>
+              <span class="panel-icon"><NexusIcon name="transfer" /></span>
+            </div>
+            <div class="transfer-steps">
+              <span class="step-current"><b>1</b>選擇帳戶</span><i /><span
+                ><b>2</b>填寫金額</span
+              ><i /><span><b>3</b>核對資訊</span>
+            </div>
+            <div v-if="!walletStore.isConnected" class="wallet-connect-notice">
+              <NexusIcon name="wallet" :size="17" /><span
+                >連接錢包後，即可選擇帳戶與填寫轉帳資訊。</span
+              ><button @click="handleLogin">
+                連接<NexusIcon name="arrow" :size="14" />
+              </button>
+            </div>
+            <form
+              class="trade-transfer-form"
+              novalidate
+              @submit.prevent="executeTransfer"
+            >
+              <fieldset :disabled="!walletStore.isConnected">
+                <legend class="trade-sr-only">轉帳資訊</legend>
+                <div class="trade-form-row">
+                  <div class="trade-field">
+                    <label for="company-select"
+                      >合作公司<span>PARTNER</span></label
+                    ><select id="company-select" v-model="partnerCompany">
+                      <option value="">選擇合作夥伴</option>
+                      <option
+                        v-for="company in walletStore.companies"
+                        :key="company.id"
+                        :value="company.id"
+                      >
+                        {{ company.name }}
+                      </option>
+                    </select>
+                  </div>
+                  <div class="trade-field">
+                    <label for="friend-select"
+                      >特約帳戶<span>RECIPIENT</span></label
+                    ><select
+                      id="friend-select"
+                      v-model="receiverAccount"
+                      :disabled="!partnerCompany"
+                    >
+                      <option value="">
+                        {{
+                          partnerCompany ? '選擇收款帳戶' : '請先選擇合作公司'
+                        }}
+                      </option>
+                      <option
+                        v-for="account in availableVipAccounts"
+                        :key="account.address"
+                        :value="account.address"
+                      >
+                        {{ account.name }}
+                      </option>
+                    </select>
+                  </div>
+                </div>
+                <div class="trade-field">
+                  <label for="sender-account">發送帳號<span>FROM</span></label>
+                  <div class="trade-address-field">
+                    <NexusIcon name="wallet" :size="16" /><input
+                      id="sender-account"
+                      :value="walletStore.isConnected ? senderAccount : ''"
+                      placeholder="連接後自動帶入錢包地址"
+                      readonly
+                    />
+                  </div>
+                </div>
+                <div class="trade-field">
+                  <label for="receiver-account">接收帳號<span>TO</span></label>
+                  <div
+                    class="trade-recipient-field"
+                    :class="{ 'is-verified': isReceiverValid }"
+                  >
+                    <input
+                      id="receiver-account"
+                      v-model="receiverAccount"
+                      placeholder="輸入地址，或從上方帳戶選取"
+                      :aria-invalid="
+                        !!receiverValidationMsg && !isReceiverValid
+                      "
+                      aria-describedby="receiver-validation"
+                      autocomplete="off"
+                      spellcheck="false"
+                    /><button type="button" @click="verifyAccount">
+                      <NexusIcon
+                        :name="isReceiverValid ? 'check' : 'shield'"
+                        :size="14"
+                      />{{ isReceiverValid ? '已驗證' : '驗證帳號' }}
+                    </button>
+                  </div>
+                  <p
+                    id="receiver-validation"
+                    class="field-feedback"
+                    :class="{ 'is-error': !isReceiverValid }"
+                    role="status"
+                  >
+                    {{ receiverValidationMsg }}
+                  </p>
+                </div>
+                <div class="trade-field">
+                  <label for="amount">轉帳金額<span>AMOUNT</span></label>
+                  <div class="trade-amount-field">
+                    <input
+                      id="amount"
+                      v-model.number="transferAmount"
+                      type="number"
+                      inputmode="decimal"
+                      placeholder="0.00"
+                      min="0.0001"
+                      step="0.0001"
+                    /><span class="currency-label"
+                      ><NexusIcon name="diamond" :size="16" />CORE</span
+                    >
+                  </div>
+                  <div class="amount-available">
+                    可用餘額<span
+                      >{{
+                        walletStore.isConnected ? formattedBalance : '—'
+                      }}
+                      CORE</span
+                    >
+                  </div>
+                </div>
+                <p v-if="formMessage" class="form-error" role="alert">
+                  {{ formMessage }}
+                </p>
+                <button
+                  id="transfer-btn"
+                  class="trade-primary trade-transfer-submit"
+                  type="submit"
+                >
+                  預覽轉帳<NexusIcon name="arrow" :size="18" />
+                </button>
+              </fieldset>
+              <p class="transfer-disclaimer">
+                <NexusIcon
+                  name="shield"
+                  :size="13"
+                />示範轉帳預覽，不會送出鏈上交易。
+              </p>
+            </form>
+          </section>
+          <div class="trade-right-column">
+            <section
+              class="trade-panel block-panel"
+              aria-labelledby="block-title"
+            >
+              <div class="panel-heading">
+                <div>
+                  <span class="trade-eyebrow">ON-CHAIN EXPLORER</span>
+                  <h2 id="block-title">區塊概覽</h2>
+                </div>
+                <button
+                  class="panel-refresh"
+                  :disabled="blockPending"
+                  aria-label="重新整理區塊資訊"
+                  @click="refreshBlock"
+                >
+                  <NexusIcon name="refresh" :size="17" />
+                </button>
+              </div>
+              <div class="block-illustration" aria-hidden="true">
+                <div class="block-cube block-cube-one" />
+                <div class="block-cube block-cube-two" />
+                <div class="block-cube block-cube-three" />
+                <span class="cube-connector" />
+              </div>
+              <div class="block-number">
+                <span
+                  >區塊編號 <span class="block-demo-tag">示範資料</span></span
+                ><strong>{{
+                  block ? `#${block.number.toLocaleString('en-US')}` : '—'
+                }}</strong>
+              </div>
+              <dl class="block-details">
+                <div>
+                  <dt>區塊交易數</dt>
+                  <dd>{{ block?.transactionCount ?? '—' }}<span>筆</span></dd>
+                </div>
+                <div>
+                  <dt>區塊雜湊</dt>
+                  <dd class="block-hash" :title="block?.hash">
+                    {{
+                      block
+                        ? `${block.hash.slice(0, 8)}…${block.hash.slice(-6)}`
+                        : '—'
+                    }}
+                  </dd>
+                </div>
+              </dl>
+              <p v-if="blockError" class="form-error" role="alert">
+                {{ blockError }}
+              </p>
+              <span v-else class="block-source-note">{{
+                blockPending
+                  ? '正在取得區塊資料…'
+                  : '依需求更新 · 非即時主網資料'
+              }}</span>
+            </section>
+            <section class="workspace-inspiration">
+              <AmbientScene variant="orbits" tone="dark" />
+              <div>
+                <span class="inspiration-star">✳</span
+                ><span class="trade-eyebrow">CONNECTED BY TRUST</span>
+                <h3>好的連結，<br />讓每一步更清楚。</h3>
+                <NuxtLink to="/"
+                  >探索 AI × Ethereum<NexusIcon name="external" :size="13"
+                /></NuxtLink>
+              </div>
+            </section>
+          </div>
+        </div>
+        <section
+          class="trade-panel explorer-panel"
+          aria-labelledby="explorer-title"
+        >
+          <AmbientScene variant="circuit" class="panel-ambient" />
+          <div class="explorer-heading">
+            <div class="panel-heading">
+              <span class="panel-icon"><NexusIcon name="search" /></span>
+              <div>
+                <h2 id="explorer-title">探索區塊資訊</h2>
+                <p>透過區塊編號，找到你要的資訊。</p>
+              </div>
+            </div>
+            <span class="block-demo-tag">BLOCK EXPLORER</span>
+          </div>
+          <form class="explorer-form" @submit.prevent="queryBlock">
+            <div>
+              <NexusIcon name="search" :size="18" /><label
+                class="trade-sr-only"
+                for="query-input"
+                >區塊編號</label
+              ><input
+                id="query-input"
+                v-model="searchHash"
+                placeholder="輸入區塊編號，例如 123456"
+                inputmode="numeric"
+              />
+            </div>
+            <button class="trade-primary" :disabled="queryPending">
+              {{ queryPending ? '查詢中…' : '查詢區塊'
+              }}<NexusIcon name="arrow" :size="16" />
+            </button>
+          </form>
+          <p v-if="queryError" class="form-error" role="alert">
+            {{ queryError }}
+          </p>
+          <div v-if="queryResult" class="explorer-result" role="status">
+            <span
+              >區塊 <strong>#{{ queryResult.number }}</strong></span
+            ><span>{{ queryResult.transactionCount }} 筆交易</span
+            ><code>{{ queryResult.hash }}</code
+            ><span class="block-demo-tag">示範資料</span>
+          </div>
+        </section>
+        <footer class="trade-footer">
+          <span>© {{ new Date().getFullYear() }} NEXUS</span
+          ><span>INTELLIGENCE. CONNECTED BY TRUST.</span
+          ><NuxtLink to="/"
+            >回到介紹頁<NexusIcon name="external" :size="12"
+          /></NuxtLink>
+        </footer>
+      </main>
+    </div>
+    <QueryTransfer :isOpen="showModal" @close="showModal = false" />
+    <AccountEditModal
+      :isOpen="showAccountEditModal"
+      @close="showAccountEditModal = false"
+    />
+    <SpecialStoreModal
+      :isOpen="showSpecialStoreModal"
+      @close="showSpecialStoreModal = false"
+    />
+    <AccountResModal
+      v-model:isVisible="showAccountResModal"
+      @register="handleUserRegister"
+    />
+    <dialog
+      ref="preview"
+      class="trade-preview"
+      aria-labelledby="preview-title"
+      @click="
+        (event) => {
+          if (event.target === preview) preview?.close()
+        }
+      "
+    >
+      <div class="preview-heading">
+        <span class="panel-icon"><NexusIcon name="transfer" /></span
+        ><button
+          class="preview-close"
+          aria-label="關閉轉帳預覽"
+          @click="preview?.close()"
+        >
+          <NexusIcon name="close" :size="20" />
+        </button>
+      </div>
+      <span class="trade-eyebrow">REVIEW YOUR TRANSFER</span>
+      <h2 id="preview-title">確認每個細節。</h2>
+      <p>這是轉帳資訊預覽，不會送出鏈上交易。</p>
+      <strong class="preview-amount"
+        >{{ transferAmount }}<span>CORE</span></strong
+      >
+      <dl>
+        <div>
+          <dt>發送帳號</dt>
+          <dd>{{ senderAccount }}</dd>
+        </div>
+        <div>
+          <dt>接收帳號 · {{ recipientName }}</dt>
+          <dd>{{ receiverAccount.trim() }}</dd>
+        </div>
+      </dl>
+      <button class="trade-primary" @click="preview?.close()">
+        返回工作空間<NexusIcon name="arrow" :size="17" />
+      </button>
+    </dialog>
+  </div>
 </template>

@@ -44,7 +44,13 @@ const handleRegister = () => {
   <Teleport to="body">
     <div class="acc-res-modal-overlay" v-if="isVisible" @click.self="closeModal">
       <div class="acc-res-modal-content">
+        <div class="acc-res-brand">
+          <svg viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="M3 31V5L29 31V5M3 18L16 5L29 18L16 31Z" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" /></svg>
+          <span>NEXUS<span class="acc-res-brand-dot">®</span></span>
+        </div>
+        <span class="acc-res-eyebrow">CREATE YOUR ACCOUNT</span>
         <h2>新使用者註冊</h2>
+        <p class="acc-res-intro">建立你的帳戶資料，開始使用鏈上工作空間。</p>
         <form @submit.prevent="handleRegister">
           <div class="acc-res-form-group">
             <label for="username">帳號</label>

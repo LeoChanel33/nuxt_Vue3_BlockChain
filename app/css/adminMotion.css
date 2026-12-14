@@ -1,0 +1,107 @@
+body:has(.ba-body) {
+  margin: 0;
+  background: #f4f5ef;
+}
+.ba-body {
+  isolation: isolate;
+  background-image: none;
+}
+.ba-body::before {
+  display: none;
+}
+.ba-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #f0f4e9;
+}
+.ba-card {
+  background: #ffffffee;
+}
+.ba-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.ba-header-ambient {
+  z-index: -1;
+  opacity: 0.45;
+}
+.ba-list-item {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.ba-list-item::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 25%,
+    #e4edd280 48%,
+    transparent 72%
+  );
+  width: 38%;
+  transform: translateX(-110%);
+  pointer-events: none;
+  animation: admin-row-shimmer 21s ease-in-out infinite;
+}
+.ba-list-item:nth-child(2)::before {
+  animation-delay: -11s;
+}
+.ba-console {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 145px;
+  background: #102f28;
+  border-color: #264c37;
+}
+.ba-console > .ambient-scene {
+  z-index: -1;
+  opacity: 0.8;
+}
+.ba-console .ba-pre {
+  position: relative;
+  z-index: 1;
+  color: #b6caa1;
+  font-size: 12px;
+  line-height: 1.9;
+  padding: 21px;
+}
+.ba-modal-window {
+  background: linear-gradient(150deg, #fff, #f5f8ef);
+}
+@keyframes admin-row-shimmer {
+  0%,
+  15% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  80%,
+  100% {
+    transform: translateX(370%);
+    opacity: 0;
+  }
+}
+@media (max-width: 600px) {
+  .ba-header-ambient {
+    opacity: 0.28;
+  }
+  .ba-console .ba-pre {
+    padding: 17px;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-list-item::before {
+    animation: none;
+    opacity: 0;
+  }
+}

@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import '../css/blockAdmin.css';
+import '../css/adminMotion.css';
 
 const isModalOpen = ref(false);
 const currentPage = ref(1);
@@ -55,17 +56,27 @@ const batchAction = (a) => alert('批次操作: ' + a);
 
 <template>
   <div class="ba-body">
+    <div class="ba-ambient" aria-hidden="true"><WorkspaceBackdrop /></div>
     <div class="ba-root">
+      <header class="ba-topbar">
+        <NuxtLink to="/" class="ba-brand" aria-label="返回 NEXUS 介紹頁">
+          <svg class="ba-brand-mark" viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="M3 31V5L29 31V5M3 18L16 5L29 18L16 31Z" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" /></svg>
+          <span>NEXUS<span class="ba-brand-dot">®</span></span>
+        </NuxtLink>
+        <span class="ba-topbar-label">ADMIN WORKSPACE</span>
+        <NuxtLink to="/blockMain" class="ba-back-nav">返回交易主頁 <span aria-hidden="true">↗</span></NuxtLink>
+      </header>
       <div class="ba-main-container">
         <div class="ba-card">
           <header class="ba-header">
+            <AmbientScene variant="orbits" class="ba-header-ambient" />
             <div class="ba-header-left">
-              <h1 class="ba-title">🛡️ 系統管理員控制台</h1>
-              <p class="ba-warning-text">⚠️ 高權限存取：此介面操作將直接影響系統狀態，請謹慎。</p>
+              <span class="ba-eyebrow">ADMINISTRATION / 01</span>
+              <h1 class="ba-title">系統管理員控制台</h1>
+              <p class="ba-warning-text">高權限存取：此介面操作將直接影響系統狀態，請謹慎。</p>
             </div>
-            <div class="ba-header-right" style="display: flex; flex-direction: column; align-items: flex-end; gap: 10px;">
-              <NuxtLink to="/public_main" class="ba-back-nav">[返回公共介面]</NuxtLink>
-              <div class="ba-dynamic-actions" style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+            <div class="ba-header-right">
+              <div class="ba-dynamic-actions">
                 <button v-for="(btn, index) in actionButtons" :key="index" class="ba-btn-mini" @click="handleAction(btn.label)">
                   {{ btn.label }}
                 </button>
@@ -75,14 +86,14 @@ const batchAction = (a) => alert('批次操作: ' + a);
           </header>
 
           <section class="ba-content-section">
-            <h3 class="ba-sub-title">👥 待審核帳號 (第 {{ currentPage }} 頁 / 共 {{ totalPages }} 頁)</h3>
+            <h3 class="ba-sub-title">待審核帳號 <span>第 {{ currentPage }} 頁 / 共 {{ totalPages }} 頁</span></h3>
             
             <div class="ba-toolbar">
               <div class="ba-filter-unit">
                 <label class="ba-label">按申請日期篩選:</label>
                 <input type="date" v-model="filterDate" class="ba-input-native">
               </div>
-              <div class="ba-toolbar-actions" style="display: flex; gap: 10px;">
+              <div class="ba-toolbar-actions">
                 <button class="ba-btn ba-btn-warn" @click="applyFilter">套用篩選</button>
                 <button class="ba-btn ba-btn-secondary" @click="fetchAllApplications">帶出全部申請</button>
               </div>
@@ -104,34 +115,35 @@ const batchAction = (a) => alert('批次操作: ' + a);
                 <span class="ba-pager-info">{{ currentPage }} / {{ totalPages }}</span>
                 <button class="ba-pager-btn" @click.stop="nextPage" :disabled="currentPage === totalPages">下一頁</button>
               </div>
-              <div class="ba-batch-btns" style="display: flex; gap: 12px;">
+              <div class="ba-batch-btns">
                 <button class="ba-btn ba-btn-danger" @click.stop="batchAction('reject')">全部拒絕</button>
                 <button class="ba-btn ba-btn-success" @click.stop="batchAction('approve')">全部通過</button>
               </div>
             </div>
           </section>
 
-          <section class="ba-content-section log-space" style="margin-top: 40px;">
-            <h3 class="ba-sub-title">📜 Emit Log 事件調閱</h3>
-            <div class="ba-log-header" style="display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; margin-bottom: 15px;">
-              <div class="ba-filter-unit" style="flex: 1; min-width: 160px;">
+          <section class="ba-content-section log-space">
+            <h3 class="ba-sub-title">Emit Log 事件調閱</h3>
+            <div class="ba-log-header">
+              <div class="ba-filter-unit">
                 <label class="ba-label">起始日期:</label>
                 <input type="date" v-model="logStartDate" class="ba-input-native">
               </div>
-              <div class="ba-filter-unit" style="flex: 1; min-width: 160px;">
+              <div class="ba-filter-unit">
                 <label class="ba-label">結束日期:</label>
                 <input type="date" v-model="logEndDate" class="ba-input-native">
               </div>
-              <div class="ba-filter-unit" style="flex: 1; min-width: 160px;">
+              <div class="ba-filter-unit">
                 <label class="ba-label">事件類型:</label>
                 <select v-model="selectedLogType" class="ba-select-native">
                   <option value="transfer">Transfer(交易紀錄)</option>
                   <option value="admin_action">AdminAction(管理員操作)</option>
                 </select>
               </div>
-              <button class="ba-btn ba-btn-secondary" @click="fetchLogs" style="height: 46px;">FETCH LOG</button>
+              <button class="ba-btn ba-btn-secondary ba-log-fetch" @click="fetchLogs">FETCH LOG</button>
             </div>
             <div class="ba-console">
+              <AmbientScene variant="circuit" tone="dark" />
               <pre class="ba-pre">{{ logContent }}</pre>
             </div>
           </section>
@@ -142,7 +154,7 @@ const batchAction = (a) => alert('批次操作: ' + a);
         <div v-if="isModalOpen" class="ba-modal-mask" @click.self="closeModal">
           <div class="ba-modal-window">
             <div class="ba-modal-head">
-              <h2 class="ba-modal-title">📑 審核細節</h2>
+              <h2 class="ba-modal-title">審核細節</h2>
               <button class="ba-modal-close" @click="closeModal">&times;</button>
             </div>
             <div class="ba-modal-body">
