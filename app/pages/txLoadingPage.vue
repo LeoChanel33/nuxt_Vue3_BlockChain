@@ -35,6 +35,8 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+const feedback = useFeedback()
+
 
 const isOverlayVisible = ref(false)
 const secondsPassed = ref(0)
@@ -68,7 +70,7 @@ const startTx = () => {
       // 延遲 0.8 秒讓使用者看清楚，然後關閉視窗
       setTimeout(() => {
         isOverlayVisible.value = false
-        alert('交易已完成！')
+        void feedback.success('交易已完成！')
       }, 800)
     }
   }, 1000)

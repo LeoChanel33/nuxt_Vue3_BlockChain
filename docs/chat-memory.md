@@ -47,11 +47,23 @@ DDL：後端 `database/chat-memory-schema.sql`，對現有 MySQL `eth20` 新增�
 | `memory.older` | beforeSequence | 目前對話更早的 50 則訊息、hasMore |
 | `memory.new` | 可選 title、category、primaryIndex | 新對話 ID 與空訊息清單 |
 | `memory.logout` | 無 | saved:true；已儲存並移除後端 Session |
-| `chat` | message（1～4000 字）、userContext | 維持原有 delta/done/error 串流 |
+| `chat` | message（1～4000 字）、userContext、可選 businessType | 維持原有 delta/done/error 串流；其他業務另有 agent.result 來源資訊 |
 
 `userContext` 於 open 複製白名單，排除密碼和 token；Session 期間以初始化背景為準，修改背景須重新連線。每頁 50 個主題／訊息；切換主題時禁止同時推論。訊息 sequence 以字串回傳，避免 JavaScript 整數精度問題。跨分頁插入新主題可能使 offset 分頁出現重複／位移，重新搜尋可刷新列表；訊息使用 sequence 游標。
 
 Session 上限 200 則、總文字約 100000 Java 字元，推論使用最近至多 20 則已完成訊息並限制歷史加問題約 48000 字元；這是字元限制，不是精確 token 計數，模型輸入窗較小時仍需調整。原文完整保存在資料庫，不因 Session 截短而刪除。空閒 WebSocket 30 分鐘會關閉並走斷線儲存流程。既有推論上限 120 秒；歷史資料目前沒有自動到期或前端刪除功能。
+
+## 其他業務專屬詢問（2026-12-02）
+
+登入／連線錢包後，在 AI 聊天助手按「其他業務詢問」，會開啟獨立的置中視窗。視窗沿用 `LlmChat.vue` 的連線、歷史、串流、重連與保存流程，透過 `businessType="其他業務"` 啟用專屬模式；每則 `chat` 都會加入頂層 `businessType: "其他業務"`，讓後端直接搜尋既有 RAG 知識庫。主助手的訊息不帶此欄位，維持原本分流。
+
+專屬視窗使用自己的 WebSocket、訊息、輸入草稿與歷史狀態。本機 demo 的識別碼使用 `chat-other-business-device-v1`，與主助手的 `chat-memory-device-v1` 分開，因此預設本機模式的歷史也分開。這是瀏覽器識別與 UI 隔離，並非新的後端授權機制；正式 Principal 模式的記憶權限仍由後端規則決定。
+
+按 ×、Escape 或遮罩可關閉，僅隱藏視窗，保留草稿、對話及進行中的查詢；重新開啟沿用連線。視窗開啟時聚焦輸入欄位、限制 Tab 焦點於視窗，並將主助手設為 inert；關閉後焦點回到開啟按鈕。桌面及手機尺寸皆限制在可見畫面內。
+
+登出保存的註冊機制支援多個助手，等待所有已開啟視窗完成 `memory.logout` 才清除錢包登入狀態。任一儲存失敗即保留登入；已成功保存的視窗不會重複登出，失敗視窗可重試。
+
+已通過元件回歸測試與 Nuxt 正式建置。獨立 Chrome 測試驗證 11 項操作，包含實際問題送出 `businessType`、真實 MySQL／BGE-M3 回傳 `eth2-017`、訊息隔離、關閉重開保留草稿、Escape、焦點還原、390px 手機畫面及雙視窗登出，沒有瀏覽器執行錯誤。
 
 ## 執行與驗證
 

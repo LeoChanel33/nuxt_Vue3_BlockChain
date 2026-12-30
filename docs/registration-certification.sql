@@ -1,0 +1,3 @@
+-- 已停用：資料庫已將 create_account 改為 certification TINYINT NULL。
+-- 現行結構同時將 main_account 改為 wallet_account；請勿重複新增 certification。
+-- 最新建表定義以 Spring Boot 專案 database/eth-schema.sql 為準。

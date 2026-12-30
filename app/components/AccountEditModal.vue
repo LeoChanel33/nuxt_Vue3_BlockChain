@@ -2,6 +2,8 @@
 import { ref, watch } from 'vue'
 import { useWalletStore } from '~/stores/wallet'
 import '../css/accountEditModal.css'
+const feedback = useFeedback()
+
 
 const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits(['close'])
@@ -27,7 +29,7 @@ watch(() => props.isOpen, (newVal) => {
     password.value = '' // 基於安全，密碼預設不回填
     confirmPassword.value = ''
   }
-})
+}, { immediate: true })
 
 // 帶出資料：點擊按鈕後手動載入 Store 的資料
 const loadData = () => {
@@ -35,7 +37,7 @@ const loadData = () => {
   phone.value = walletStore.userInfo?.phone || ''
   email.value = walletStore.userInfo?.email || ''
   address.value = walletStore.userInfo?.address || ''
-  alert('✅ 成功帶出最新資料！')
+  void feedback.success('成功帶出最新資料！')
 }
 
 const closeModal = () => {
@@ -44,7 +46,7 @@ const closeModal = () => {
 
 const saveProfile = () => {
   if (password.value !== confirmPassword.value) {
-    alert('⚠️ 兩次輸入的密碼不一致！')
+    void feedback.error('兩次輸入的密碼不一致！')
     return
   }
   
@@ -59,7 +61,7 @@ const saveProfile = () => {
     password: password.value ? password.value : walletStore.userInfo.password
   }
 
-  alert('✅ 帳號資料已成功更新！')
+  void feedback.success('帳號資料已成功更新！')
   closeModal()
 }
 </script>

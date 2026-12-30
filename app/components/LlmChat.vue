@@ -2,9 +2,18 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { registerChatLogout } from '../utils/chatLogout'
 
-type Message = { id?: string; sequence?: string; role: 'user' | 'assistant'; content: string; complete: boolean; status?: string; category?: string; primaryIndex?: string }
+type Message = { id?: string; sequence?: string; role: 'user' | 'assistant'; responseCode?: number; content: string; complete: boolean; status?: string; category?: string; primaryIndex?: string }
 type Conversation = { id: string; title: string; category: string; primaryIndex: string; updatedAt: string }
-const props = defineProps<{ userContext?: { account: string; level?: number | null; walletAddress: string; isConnected: boolean } }>()
+const props = defineProps<{ userContext?: { account: string; level?: number | null; walletAddress: string; isConnected: boolean }; businessType?: '其他業務' }>()
+const emit = defineEmits<{ close: [] }>()
+const isOtherBusiness = props.businessType === '其他業務'
+const messageId = isOtherBusiness ? 'other-business-message' : 'chat-message'
+const historyId = isOtherBusiness ? 'other-business-history-window' : 'chat-history-window'
+const titleId = isOtherBusiness ? 'other-business-chat-title' : 'ai-chat-title'
+const otherBusinessVisible = ref(false)
+const otherBusinessStarted = ref(false)
+const otherBusinessPanel = ref<HTMLElement>()
+const otherBusinessToggle = ref<HTMLButtonElement>()
 const config = useRuntimeConfig()
 const expanded = ref(true)
 const status = ref('連線中')
@@ -15,7 +24,7 @@ const error = ref('')
 const messages = ref<Message[]>([])
 const transcript = ref<HTMLElement>()
 const ready = ref(false)
-const historyVisible = ref(true)
+const historyVisible = ref(!isOtherBusiness)
 const historyPanel = ref<HTMLElement>()
 const historyToggle = ref<HTMLButtonElement>()
 const historyPosition = ref({ x: 16, y: 80 })
@@ -40,6 +49,32 @@ let sessionOpened = false
 let socket: WebSocket | undefined
 let activeId = ''
 let timer: ReturnType<typeof setTimeout> | undefined
+
+async function openOtherBusiness() {
+  otherBusinessStarted.value = true
+  otherBusinessVisible.value = true
+  await nextTick()
+  const field = otherBusinessPanel.value?.querySelector?.('textarea') as HTMLTextAreaElement | undefined
+  field?.focus?.()
+}
+function closeOtherBusiness() {
+  otherBusinessVisible.value = false
+  nextTick(() => otherBusinessToggle.value?.focus?.())
+}
+function handleOtherBusinessKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault(); event.stopPropagation(); closeOtherBusiness()
+    return
+  }
+  if (event.key !== 'Tab') return
+  const fields = Array.from(otherBusinessPanel.value?.querySelectorAll?.<HTMLElement>(
+    'button:not(:disabled), textarea:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
+  ) || [])
+  if (!fields.length) { event.preventDefault(); return }
+  const index = fields.indexOf(document.activeElement as HTMLElement)
+  if (event.shiftKey && index <= 0) { event.preventDefault(); fields.at(-1)?.focus() }
+  else if (!event.shiftKey && (index === -1 || index === fields.length - 1)) { event.preventDefault(); fields[0]?.focus() }
+}
 
 function fitHistory() {
   if (typeof window === 'undefined') return
@@ -96,7 +131,7 @@ function context() {
     walletAddress: props.userContext.walletAddress, isConnected: props.userContext.isConnected } : undefined
 }
 function deviceKey() {
-  const keyName = 'chat-memory-device-v1'
+  const keyName = isOtherBusiness ? 'chat-other-business-device-v1' : 'chat-memory-device-v1'
   let key = localStorage.getItem(keyName)
   if (!key || !/^[0-9a-f]{64}$/.test(key)) {
     key = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('')
@@ -123,12 +158,12 @@ async function initialize() {
     const data = await request('memory.open', { userContext: context(), deviceKey: deviceKey() })
     sessionOpened = true
     conversationId.value = data.conversationId
-    messages.value = []; topic.value = '新對話'; hasOlder.value = false; historyVisible.value = true
-    if (data.current) { applyConversation(data.current); historyVisible.value = true }
+    messages.value = []; topic.value = '新對話'; hasOlder.value = false; historyVisible.value = !isOtherBusiness
+    if (data.current) { applyConversation(data.current); historyVisible.value = !isOtherBusiness }
     conversations.value = data.conversations
     hasMoreTopics.value = data.hasMore
     ready.value = true
-    status.value = '記憶已載入'
+    status.value = isOtherBusiness ? '知識庫已連線' : '記憶已載入'
   } catch (e) { error.value = e instanceof Error ? e.message : '無法載入聊天記憶。'; status.value = '記憶載入失敗' }
 }
 async function refreshHistory(append = false) {
@@ -220,11 +255,15 @@ function connect() {
         if (operation) {
           pending.delete(event.id); clearTimeout(operation.timer)
           if (event.type === 'memory') operation.resolve(event.data)
-          else operation.reject(new Error(typeof event.message === 'string' ? event.message : '記憶操作失敗。'))
+          else operation.reject(Object.assign(new Error(typeof event.message === 'string' ? event.message : '記憶操作失敗。'), { code: event.responseCode, statusCode: event.code }))
           return
         }
         if (event.id !== activeId || !busy.value) return
         const reply = messages.value[messages.value.length - 1]
+        // Keep the Agent/RAG business result when the final stream 'done' event arrives.
+        if (reply && typeof event.responseCode === 'number' && (event.type !== 'done' || reply.responseCode === undefined)) {
+          reply.responseCode = event.responseCode
+        }
         if (event.type === 'delta' && typeof event.content === 'string' && reply) {
           reply.content += event.content
         } else if (event.type === 'done' && reply) {
@@ -248,7 +287,8 @@ function send() {
   busy.value = true
   try {
     // Explicit allowlist: never serialize the full wallet store/userInfo (contains a password).
-    socket.send(JSON.stringify({ type: 'chat', id: activeId, message: content, userContext: context() }))
+    socket.send(JSON.stringify({ type: 'chat', id: activeId, message: content, userContext: context(),
+      ...(isOtherBusiness ? { businessType: '其他業務' } : {}) }))
     if (!messages.value.length && topic.value === '新對話') topic.value = content.slice(0, 80)
     historyVisible.value = false
     messages.value.push({ role: 'user', content, complete: true }, { role: 'assistant', content: '', complete: false })
@@ -269,21 +309,28 @@ onBeforeUnmount(() => { if (typeof window !== 'undefined') window.removeEventLis
 </script>
 
 <template>
-  <aside class="llm-chat" aria-label="AI 聊天助手">
+  <aside class="llm-chat" :class="{ 'other-business-panel': isOtherBusiness }" :inert="!isOtherBusiness && otherBusinessVisible"
+    :aria-label="isOtherBusiness ? undefined : 'AI 聊天助手'" :role="isOtherBusiness ? 'dialog' : undefined"
+    :aria-modal="isOtherBusiness ? 'true' : undefined" :aria-labelledby="isOtherBusiness ? titleId : undefined">
     <button v-if="!expanded" class="launcher" aria-expanded="false" @click="expanded = true">💬 AI 聊天</button>
     <section v-else class="panel">
       <header>
-        <div><strong>AI 聊天助手</strong><small role="status">{{ status }}</small></div>
-        <button aria-label="縮小聊天室" @click="expanded = false">－</button>
+        <div><strong :id="titleId">{{ isOtherBusiness ? '其他業務專屬詢問' : 'AI 聊天助手' }}</strong><small role="status">{{ status }}</small></div>
+        <button :aria-label="isOtherBusiness ? '關閉其他業務詢問' : '縮小聊天室'" @click="isOtherBusiness ? emit('close') : (expanded = false)">{{ isOtherBusiness ? '×' : '－' }}</button>
       </header>
+      <div v-if="!isOtherBusiness" class="business-entry">
+        <div><strong>其他業務</strong><small>查詢業務知識與相關資料</small></div>
+        <button ref="otherBusinessToggle" type="button" aria-haspopup="dialog" aria-controls="other-business-window" :aria-expanded="otherBusinessVisible" @click="openOtherBusiness">其他業務詢問</button>
+      </div>
+      <p v-else class="business-intro">在這裡詢問業務知識，查找相關資料與參考來源。</p>
       <nav class="memory-nav">
-        <button ref="historyToggle" :disabled="!ready || busy" aria-controls="chat-history-window" :aria-expanded="historyVisible && ready" @click="historyVisible = !historyVisible">{{ historyVisible ? '收起歷史' : '歷史主題' }}</button>
+        <button ref="historyToggle" :disabled="!ready || busy" :aria-controls="historyId" :aria-expanded="historyVisible && ready" @click="historyVisible = !historyVisible">{{ historyVisible ? '收起歷史' : '歷史主題' }}</button>
         <span>{{ topic }}</span>
       </nav>
-      <div v-if="historyVisible && ready" id="chat-history-window" ref="historyPanel" class="memory-history" :class="{ 'is-dragging': historyDragging }" role="dialog" aria-labelledby="chat-history-title" :style="{ left: `${historyPosition.x}px`, top: `${historyPosition.y}px` }" @keydown.esc.stop="closeHistory">
+      <div v-if="historyVisible && ready" :id="historyId" ref="historyPanel" class="memory-history" :class="{ 'is-dragging': historyDragging }" role="dialog" :aria-labelledby="`${historyId}-title`" :style="{ left: `${historyPosition.x}px`, top: `${historyPosition.y}px` }" @keydown.esc.stop="closeHistory">
         <div class="history-heading">
           <div class="history-drag-handle" tabindex="0" role="button" aria-label="拖曳移動歷史視窗，也可使用方向鍵" title="拖曳移動 · 方向鍵微調位置" @pointerdown="startHistoryDrag" @pointermove="moveHistory" @pointerup="stopHistoryDrag" @pointercancel="stopHistoryDrag" @lostpointercapture="stopHistoryDrag" @keydown="moveHistoryByKey">
-            <span class="drag-grip" aria-hidden="true">⠿</span><strong id="chat-history-title">過往對話</strong><span class="history-count">{{ conversations.length }}{{ hasMoreTopics ? '+' : '' }}</span>
+            <span class="drag-grip" aria-hidden="true">⠿</span><strong :id="`${historyId}-title`">過往對話</strong><span class="history-count">{{ conversations.length }}{{ hasMoreTopics ? '+' : '' }}</span>
           </div>
           <div class="history-actions"><button class="new-chat-button" :disabled="busy || historyBusy" @click="startNew">＋ 新對話</button><button class="history-close" aria-label="關閉歷史主題" @click="closeHistory">×</button></div>
         </div>
@@ -312,27 +359,33 @@ onBeforeUnmount(() => { if (typeof window !== 'undefined') window.removeEventLis
       </div>
       <div ref="transcript" class="transcript" role="log" aria-live="polite" aria-relevant="additions text">
         <button v-if="hasOlder" :disabled="historyBusy || busy" @click="loadOlder">載入更早訊息</button>
-        <p v-if="!messages.length" class="welcome">你好！有什麼想詢問的嗎？</p>
+        <p v-if="!messages.length" class="welcome">{{ isOtherBusiness ? '想了解什麼業務知識？例如：Gas limit 和 gas used 有何差別？' : '你好！有什麼想詢問的嗎？' }}</p>
         <article v-for="(message, index) in messages" :key="index" :class="message.role">
           <small>{{ message.role === 'user' ? '你' : 'AI' }}</small>
           <small v-if="message.role === 'user' && message.category"> · {{ categories.find(c => c.value === message.category)?.label || message.category }} · {{ message.primaryIndex }}</small>
-          <p>{{ message.content || (busy ? '思考中…' : '未取得回覆') }}</p>
+          <p>{{ message.content || (busy ? (isOtherBusiness ? '正在查找相關資料…' : '思考中…') : '未取得回覆') }}</p>
           <small v-if="message.role === 'assistant' && !message.complete && !busy">回覆未完成</small>
         </article>
       </div>
       <div v-if="error" class="error" role="alert">{{ error }}</div>
       <button v-if="!connected || !ready" class="reconnect" @click="connect">重新連線</button>
       <form @submit.prevent="send">
-        <label class="sr-only" for="chat-message">輸入訊息</label>
-        <textarea id="chat-message" v-model="draft" rows="2" maxlength="4000" placeholder="輸入訊息…" :disabled="busy" @keydown.enter.exact="!$event.isComposing && ($event.preventDefault(), send())" />
-        <button type="submit" :disabled="!ready || busy || historyBusy || !draft.trim()">{{ busy ? '回覆中…' : '傳送' }}</button>
+        <label class="sr-only" :for="messageId">{{ isOtherBusiness ? '輸入其他業務問題' : '輸入訊息' }}</label>
+        <textarea :id="messageId" v-model="draft" rows="2" maxlength="4000" :placeholder="isOtherBusiness ? '輸入想查詢的業務問題…' : '輸入訊息…'" :disabled="busy" @keydown.enter.exact="!$event.isComposing && ($event.preventDefault(), send())" />
+        <button type="submit" :disabled="!ready || busy || historyBusy || !draft.trim()">{{ busy ? (isOtherBusiness ? '查詢中…' : '回覆中…') : (isOtherBusiness ? '查詢' : '傳送') }}</button>
       </form>
       <footer>Enter 傳送 · Shift+Enter 換行</footer>
     </section>
   </aside>
+  <div v-if="!isOtherBusiness && otherBusinessStarted" v-show="otherBusinessVisible" id="other-business-window" ref="otherBusinessPanel"
+    class="other-business-backdrop" :aria-hidden="!otherBusinessVisible" @click.self="closeOtherBusiness" @keydown="handleOtherBusinessKey">
+    <LlmChat :user-context="props.userContext" business-type="其他業務" @close="closeOtherBusiness" />
+  </div>
 </template>
 
 <style scoped>
+.business-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:#f0f7f6;border-bottom:1px solid #dce9e6;flex-shrink:0}.business-entry strong{display:block;font-size:14px;color:#153a61}.business-entry small{display:block;margin-top:4px;font-size:12px;color:#52647a}.business-entry button{flex-shrink:0;padding:9px 12px;border:1px solid #bad8d2;background:white;color:#226455;font-size:14px;font-weight:600}.business-entry button:hover{background:#e0f2ef}.business-intro{margin:0;padding:12px 16px;background:#f0f7f6;color:#315b54;font-size:14px;line-height:1.6;border-bottom:1px solid #dce9e6;flex-shrink:0}
+.other-business-backdrop{position:fixed;inset:0;z-index:2400;display:grid;place-items:center;padding:16px;box-sizing:border-box;background:#07142799;backdrop-filter:blur(3px)}.llm-chat.other-business-panel{position:static;right:auto;bottom:auto;max-width:100%;min-width:0}.other-business-panel .panel{width:min(680px,calc(100vw - 32px));height:min(680px,calc(100dvh - 32px));border-radius:18px}.other-business-panel header{background:#164e49}.other-business-panel form button{background:#164e49}.other-business-panel .transcript{font-size:16px}.other-business-panel header strong{font-size:18px}.other-business-panel article small{font-size:14px}.other-business-panel footer{font-size:12px}
 .memory-nav{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid #e5ebf2;font-size:12px}
 .memory-nav button{padding:5px 9px;background:#edf3f8;color:#315574;font-size:11px;flex-shrink:0}
 .memory-nav>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#63758a}

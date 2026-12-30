@@ -28,7 +28,7 @@
 客戶端傳送：
 
 ```json
-{"type":"chat","id":"request-uuid","userContext":{"account":"admin_user_001","level":null,"walletAddress":"0x71C7656EC7ab88b098defB751B7401B5f6d8976F","isConnected":true},"messages":[{"role":"user","content":"你好"}]}
+{"type":"chat","id":"request-uuid","userContext":{"account":"admin_user_001","level":0,"walletAddress":"0x71C7656EC7ab88b098defB751B7401B5f6d8976F","isConnected":true},"messages":[{"role":"user","content":"你好"}]}
 ```
 
 `userContext` 是選填背景資料（舊客戶端可不傳）。前端每次從目前帳號讀取 `account`、`level`、`walletAddress`、`isConnected`，以白名單組裝，不傳整份 store、密碼、聯絡方式或 token；帳號或錢包改變會重新掛載聊天室並清除舊對話。背景資料不會顯示成聊天泡泡。
@@ -56,4 +56,4 @@
 
 本次驗證通過：Nuxt 正式建置、聊天室元件測試、6 項既有 Gateway 測試，以及 4 項後端測試（含真實 WebSocket → Ollama 回覆）。
 
-帳號等級 level 可為 32-bit 整數或 null；舊客戶端省略時視為 null。後端 EthClient 有 level 欄位，但現有前端模擬登入沒有讀取資料庫帳號，因此 store 初始值為 null。後續真正登入成功時應以伺服器回傳值設定 wallet.userInfo.level，不能根據帳號名稱推測等級，也不能以此客戶端背景授權。
+帳號等級 level 可為 32-bit 整數或 null；舊客戶端省略時視為 null。目前前端模擬登入預設 level 為 0，尚未讀取資料庫帳號的實際等級。後續真正登入成功時應以伺服器回傳值設定 wallet.userInfo.level，不能根據帳號名稱推測等級，也不能以此客戶端背景授權。

@@ -1,9 +1,11 @@
 
 <script setup>
 import "../css/syncErrorPage.css";
+const feedback = useFeedback()
+
 // 模擬點擊重啟按鈕的操作
 const handleReboot = () => {
-  alert('正在嘗試重新連接節點系統...')
+  void feedback.info('正在嘗試重新連接節點系統...')
   // 這裡可以加入 router 推送或重新呼叫 API 的邏輯
 }
 </script>

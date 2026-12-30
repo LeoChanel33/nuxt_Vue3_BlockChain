@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useWalletStore } from '~/stores/wallet'
+const feedback = useFeedback()
+
 
 const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits(['close', 'select'])
@@ -12,7 +14,7 @@ const newAccountAddress = ref('')
 
 const addAccount = () => {
   if (!newAccountName.value || !newAccountAddress.value) {
-    alert('請填寫完整名稱與地址！')
+    void feedback.error('請填寫完整名稱與地址！')
     return
   }
   walletStore.agreedAccounts.push({
@@ -21,7 +23,7 @@ const addAccount = () => {
   })
   newAccountName.value = ''
   newAccountAddress.value = ''
-  alert('✅ 約定帳戶新增成功！')
+  void feedback.success('約定帳戶新增成功！')
 }
 
 const selectAccount = (address: string) => {

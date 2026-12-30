@@ -1,5 +1,7 @@
 # 區塊鏈前端專案
 
+近期功能與操作方式請見 [2026.12.31 更新日誌](#recent-updates)。
+
 ## 專案架構規劃
 
 以下為整體系統的規劃架構；目前儲存庫的 Nuxt 前端程式位於 `app/`，示範 API 位於 `server/`。
@@ -143,7 +145,7 @@
    - 聊天室支援縮小、重新連線、串流回覆及錯誤提示。
    - 登入時讀取歷史主題，並將最近一段對話恢復至後端 WebSocket Session；可選取其他主題接續聊天。
    - 歷史主題為可拖曳的獨立浮窗，支援方向鍵移動、畫面邊界限制、搜尋、類別篩選、分頁與新對話。
-   - 背景傳送帳號、`level`、錢包地址及連線狀態；採明確欄位白名單，排除密碼與 Token。模擬登入未取得實際等級時為 `null`。
+   - 背景傳送帳號、`level`、錢包地址及連線狀態；採明確欄位白名單，排除密碼與 Token。模擬登入預設 `level` 為 `0`。
    - 每輪問答做 MySQL 檢查點；登出等待後端儲存成功，再清除 Session 與登入狀態。失敗時保留登入並提示重試。
    - 後端保存每段對話及每次詢問的類別、主要索引、訊息狀態與時間。分類目前採關鍵字規則，可手動選主題類別，並非 AI 語意分類。
    - 已建立 RAG 知識庫、文件、段落及向量四張表；目前完成資料結構，尚未接入聊天室檢索或產生 embedding。
@@ -238,3 +240,57 @@
    - **瀏覽器驗證**：已檢查首頁與交易頁往返、重新整理、動畫播放、轉帳預覽、區塊查詢、特約帳戶綁定、管理員事件調閱及審核視窗，並確認 320／390／768 像素寬度與減少動態效果設定下的顯示。
    - **驗證範圍**：錢包連線、轉帳預覽、區塊資料與管理員操作仍沿用示範流程；瀏覽器檢查不代表已接通真實主網、正式權限驗證或實際資產轉移。
    - **已知檢查限制**：全專案型別檢查仍有既有帳戶彈窗、API 傳輸及 Node 型別錯誤。若 Windows 占用 `.output` 導致正式建置出現 `EBUSY`，需先解除占用或改用獨立輸出目錄；本次已使用獨立目錄完成正式建置驗證。
+
+<a id="recent-updates"></a>
+
+## 📅 2026.12.31 更新日誌：註冊表單、統一提示與管理員驗證
+
+本次整合近期的帳號註冊、管理員資料查詢及工作空間模組調整。註冊與待審核查詢已串接 Spring Boot 和 MySQL；錢包連線、資產轉帳及審核按鈕仍保留既有示範流程。
+
+1. 🧩 **工作空間模組與生命週期**
+
+   - 在 `app/config/workspaceModules.ts` 集中註冊交易紀錄、帳戶管理、合作帳戶、AI 聊天室及註冊表單，依設定載入、掛載及銷毀元件。
+   - `WorkspaceModuleHost` 延遲載入彈窗；`WorkspaceGlobalModules` 在全站維持有權限使用的聊天室。管理員入口與路由使用 level 0，其餘登入模組依 level、permissions、roles 判斷。
+   - 註冊模組設為 `public: true`，訪客或任何權限皆可開啟；登出或收回權限時會關閉受限模組。
+
+2. 👤 **公開註冊表單與後端分工**
+
+   - 主頁新增沿用墨綠、米白配色的「註冊帳號」彈窗，包含帳號、Mail、電話、地址、密碼確認及所屬企業。
+   - 企業選項暫用固定清單，顯示企業名稱與編號，支援文字快速搜尋；選項來源位於 `server/config/registrationEnterprises.ts`。
+   - `RegistrationModule` 經 Nuxt server 的驗證與服務層呼叫 `Client_APIController`，再由後端 Service／JPA 寫入 `eth_client`。私有環境變數 `NUXT_CLIENT_API_BASE` 預設為 `http://localhost:8080`，Nuxt 不持有資料庫帳密。
+   - 前端不傳 `certification`、`hash_key`、`level`、`main_account` 或 `wallet_account`；後端預設未認證與 level 1，產生 hash_key，並以 PBKDF2 儲存密碼。
+   - 重複帳號回 `409 / 14002`，重複 Mail 回 `409 / 14003`。Mail 會先去除前後空白並轉小寫，另有資料庫唯一約束保護併發請求。
+
+3. 🎨 **統一 Success／Error 提示**
+
+   - 原生 `alert` 與管理頁的文字 `prompt` 改用全站 `AppFeedback`，以 `useFeedback()` 呼叫，提供 Success、Error、Info 及輸入視窗。
+   - 共用深綠與米白風格，成功及錯誤以不同圖示和顏色區分；支援提示佇列、焦點管理、Escape 與減少動態效果設定。
+   - 註冊只有收到業務碼 `12000` 與有效帳號資訊才顯示 Success，並使用後端回傳帳號顯示「您好：帳號，您的帳號正在審核中，通過時會寄送 Mail 通知。」失敗保留表單並顯示 Error；實際審核及寄信仍待後續實作。
+
+4. 🔐 **管理員驗證與真實待審核資料**
+
+   - 管理頁新增帳密驗證表單。登入成功後，Nuxt 將 15 分鐘憑證存入 HttpOnly、SameSite=Strict Cookie，瀏覽器回應只保留已驗證身分。
+   - 初始化註冊 `adminLogin`、`adminSession`、`pendingClients` 三個 Gateway 模組；查詢以 headers 傳送帳號、level、hash_key，Nuxt 再附上登入憑證。
+   - 後端每次重新核對 `eth_admin` 的帳號、level 0、hash_key 及憑證綁定 ID。未登入回 `401 / 11001`，資料不符回 `403 / 11002`，帳密錯誤回 `401 / 14103`。
+   - 查詢成功回 `14010`，頁面呈現真實 `certification=0` 帳號，支援日期篩選、帶出全部及前端分頁；資料依日期、ID 排序，不包含客戶密碼或 hash_key。登入失效時清除列表並提示重新驗證。
+   - 本機示範管理員已經後端 JPA 建立，hash_key 使用既有產生 function；前端已移除寫死的密碼，Git 不包含本機密碼或資料庫內容。
+
+5. 💬 **聊天、視覺與架構文件**
+
+   - AI 聊天室改由全站模組管理，接收目前帳號與等級；主助手、其他業務助手維持各自的對話與登出儲存流程。
+   - 補充 Redis 短期記憶、MySQL 長期歷史及 Agent／RAG 的連線說明，調整載入與錯誤頁背景、加入本機網路影片素材。
+   - 新增 [系統架構圖與資料流](docs/architecture.md)，保留產圖腳本供後續更新。
+
+6. ✅ **啟動、驗證與文件**
+
+   ```powershell
+   npm.cmd ci
+   npm.cmd run dev
+
+   # 正式建置後執行全部 Node 測試，包含 Nuxt API 整合測試。
+   npm.cmd run build
+   node --test tests/*.test.mjs
+   ```
+
+   - 已通過正式建置、36 項前端測試，並以實際 MySQL／Redis 和瀏覽器驗證管理員登入、查詢、日期篩選、錯誤身分拒絕及憑證撤銷。
+   - 相關文件：[模組設定](docs/workspace-modules.md)、[註冊契約](docs/registration.md)、[提示視窗](docs/feedback.md)、[管理員驗證](docs/admin-access.md)、[聊天記憶](docs/chat-memory.md)。

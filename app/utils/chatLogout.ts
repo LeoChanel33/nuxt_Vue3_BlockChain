@@ -1,10 +1,12 @@
-let handler: (() => Promise<void>) | undefined
+const handlers = new Set<() => Promise<void>>()
 
 export function registerChatLogout(callback: () => Promise<void>) {
-  handler = callback
-  return () => { if (handler === callback) handler = undefined }
+  handlers.add(callback)
+  return () => { handlers.delete(callback) }
 }
 
 export async function saveChatBeforeLogout() {
-  await handler?.()
+  const results = await Promise.allSettled([...handlers].map(callback => Promise.resolve().then(callback)))
+  const failure = results.find(result => result.status === 'rejected')
+  if (failure?.status === 'rejected') throw failure.reason
 }

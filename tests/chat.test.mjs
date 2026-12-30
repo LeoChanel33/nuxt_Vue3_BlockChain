@@ -6,13 +6,13 @@ import { stripTypeScriptTypes } from 'node:module'
 import { createRenderer, nextTick, defineComponent, h } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
-test('history restore, server context and logout waits for durable save', async () => {
+test('dedicated RAG window, independent history, and both chats saved before logout', async () => {
   const cached = name => new URL(`../node_modules/.cache/chat-${name}-${process.pid}.mjs`, import.meta.url)
   const helperUrl = cached('logout'), storeUrl = cached('wallet'), componentUrl = cached('component')
   const compile = async path => stripTypeScriptTypes(await readFile(new URL(path, import.meta.url), 'utf8')).replace("'../utils/chatLogout'", JSON.stringify(helperUrl.href))
   await writeFile(helperUrl, await compile('../app/utils/chatLogout.ts'))
   await writeFile(storeUrl, await compile('../app/stores/wallet.ts'))
-  const { descriptor } = parse(await readFile(new URL('../app/components/LlmChat.vue', import.meta.url), 'utf8'))
+  const { descriptor } = parse(await readFile(new URL('../app/components/LlmChat.vue', import.meta.url), 'utf8'), { filename: 'LlmChat.vue' })
   const script = compileScript(descriptor, { id: 'chat-test', inlineTemplate: true })
   await writeFile(componentUrl, stripTypeScriptTypes(script.content).replace("'../utils/chatLogout'", JSON.stringify(helperUrl.href)))
   const keys = ['WebSocket', 'useRuntimeConfig', 'document', 'localStorage', 'window']
@@ -40,7 +40,7 @@ test('history restore, server context and logout waits for durable save', async 
       if (r.type === 'memory.load') result = { conversationId: 'old-topic', title: topics[0].title, messages: oldMessages, hasMore: false }
       if (r.type === 'memory.new') result = { conversationId: 'new-topic', title: r.title, messages: [], hasMore: false }
       if (r.type === 'memory.logout') {
-        queueMicrotask(() => this.receive(failLogout ? { id: r.id, type: 'error', message: 'database unavailable' } : { id: r.id, type: 'memory', data: { saved: true } })); return
+        queueMicrotask(() => this.receive(failLogout && this === sockets[1] ? { id: r.id, type: 'error', message: 'database unavailable' } : { id: r.id, type: 'memory', data: { saved: true } })); return
       }
       if (result) queueMicrotask(() => this.receive({ id: r.id, type: 'memory', data: result }))
     }
@@ -48,7 +48,7 @@ test('history restore, server context and logout waits for durable save', async 
     receive(event) { this.onmessage({ data: JSON.stringify(event) }) }
   }
   globalThis.WebSocket = Socket
-  function node(type, text = '') { return { type, text, props: {}, children: [], parent: null, value: '', scrollTo() {}, addEventListener() {}, get options() { return all(this).filter(n => n.type === 'option') } } }
+  function node(type, text = '') { return { type, text, props: {}, style: {}, children: [], parent: null, value: '', focus() { globalThis.document.activeElement = this }, scrollTo() {}, addEventListener() {}, get options() { return all(this).filter(n => n.type === 'option') } } }
   const renderer = createRenderer({
     createElement: type => node(type), createText: text => node('#text', text), createComment: text => node('#comment', text),
     setText: (n, t) => { n.text = t }, setElementText: (n, t) => { n.text = t; n.children = [] },
@@ -103,20 +103,58 @@ test('history restore, server context and logout waits for durable save', async 
     find('form').props.onSubmit({ preventDefault() {} }); await settle()
     const chat = sockets[0].sent.find(r => r.type === 'chat')
     assert.equal(chat.message, '請繼續'); assert.equal(chat.messages, undefined)
+    assert.equal(chat.businessType, undefined, 'normal chat keeps the original API routing')
     sockets[0].receive({ type: 'delta', id: chat.id, content: '好的！' })
     sockets[0].receive({ type: 'done', id: chat.id }); await settle()
     assert.match(text(), /好的！/)
+    const ragToggle = all().find(n => n.props['aria-controls'] === 'other-business-window')
+    ragToggle.props.onClick(); await settle()
+    assert.equal(sockets.length, 2, 'dedicated window opens a separate chat connection')
+    const ragSocket = sockets[1]
+    ragSocket.onopen(); await settle()
+    const ragOpen = ragSocket.sent.find(r => r.type === 'memory.open')
+    assert.notEqual(ragOpen.deviceKey, open.deviceKey, 'demo histories use distinct browser memory identities')
+    assert.ok(!JSON.stringify(ragOpen).includes('never-send'))
+    const ragDialog = all().find(n => n.props['aria-labelledby'] === 'other-business-chat-title')
+    assert.ok(ragDialog)
+    assert.match(all(ragDialog).map(n => n.text).join(' '), /其他業務專屬詢問/)
+    const ragInput = all(ragDialog).find(n => n.type === 'textarea')
+    const ragForm = all(ragDialog).find(n => n.type === 'form')
+    ragInput.props['onUpdate:modelValue']('Gas limit 和 gas used 有何差別？'); await settle()
+    ragForm.props.onSubmit({ preventDefault() {} }); await settle()
+    const ragQuestion = ragSocket.sent.find(r => r.type === 'chat')
+    assert.equal(ragQuestion.businessType, '其他業務')
+    assert.equal(ragQuestion.message, 'Gas limit 和 gas used 有何差別？')
+    assert.equal(sockets[0].sent.filter(r => r.type === 'chat').length, 1, 'RAG does not send through the main chat')
+    ragSocket.receive({ type: 'delta', id: ragQuestion.id, content: 'Gas limit 是上限。來源：eth2-017' })
+    ragSocket.receive({ type: 'done', id: ragQuestion.id }); await settle()
+    assert.match(all(ragDialog).map(n => n.text).join(' '), /來源：eth2-017/)
+    ragInput.props['onUpdate:modelValue']('下一個業務問題'); await settle()
+    all(ragDialog).find(n => n.props['aria-label'] === '關閉其他業務詢問').props.onClick(); await settle()
+    const backdrop = all().find(n => n.props.id === 'other-business-window')
+    assert.equal(backdrop.props['aria-hidden'], true)
+    assert.equal(ragSocket.closed, undefined)
+    ragToggle.props.onClick(); await settle()
+    assert.equal(sockets.length, 2, 'reopening preserves the existing connection and transcript')
+    assert.equal(ragInput.value, '下一個業務問題')
+    assert.ok(!all(find('aside')).map(n => n.text).join(' ').includes('eth2-017'), 'main conversation stays separate')
+    backdrop.props.onKeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} }); await settle()
+    assert.equal(backdrop.props['aria-hidden'], true)
     all().find(n => n.props['aria-label'] === '縮小聊天室').props.onClick(); await settle()
     assert.equal(sockets[0].closed, undefined)
     all().find(n => n.props['aria-expanded'] === 'false').props.onClick(); await settle()
     failLogout = true
     await wallet.disconnect(); await settle()
     assert.equal(wallet.isConnected, true); assert.match(wallet.logoutError, /尚未確認儲存/)
+    assert.ok(sockets[0].sent.some(r => r.type === 'memory.logout'))
+    assert.ok(ragSocket.sent.some(r => r.type === 'memory.logout'), 'logout saves both windows')
     failLogout = false
     await wallet.disconnect(); await settle()
-    assert.equal(wallet.isConnected, false); assert.equal(sockets[0].closed, true)
-    await wallet.connectWallet(); await settle(); sockets[1].onopen(); await settle()
-    assert.equal(sockets[1].sent[0].deviceKey, open.deviceKey)
+    assert.equal(wallet.isConnected, false); assert.equal(sockets[0].closed, true); assert.equal(ragSocket.closed, true)
+    assert.equal(sockets[0].sent.filter(r => r.type === 'memory.logout').length, 1, 'already saved main chat is not logged out twice')
+    assert.equal(ragSocket.sent.filter(r => r.type === 'memory.logout').length, 2, 'failed RAG save can be retried')
+    await wallet.connectWallet(); await settle(); sockets.at(-1).onopen(); await settle()
+    assert.equal(sockets.at(-1).sent[0].deviceKey, open.deviceKey)
     assert.match(text(), /先前的錢包問題/); assert.doesNotMatch(text(), /請繼續/)
     await wallet.disconnect(); await settle()
   } finally {

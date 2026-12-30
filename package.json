@@ -3,12 +3,16 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "test:admin": "node --test tests/adminGateway.test.mjs tests/adminApi.test.mjs",
+    "test:feedback": "node --test tests/feedback.test.mjs tests/workspaceModules.test.mjs",
+    "test:registration": "node --test tests/registration.test.mjs",
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "test:gateway": "node --test tests/apiGateway.test.mjs",
     "test:chat": "node --test tests/chat.test.mjs",
+    "test:workspace": "node --test tests/workspaceModules.test.mjs",
     "test:gateway:integration": "node --test tests/gatewayDemo.test.mjs",
     "postinstall": "nuxt prepare"
   },

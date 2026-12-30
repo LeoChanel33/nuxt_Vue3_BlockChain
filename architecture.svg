@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3200" height="2540" viewBox="0 0 3200 2540">
+<title>NEXUS 區塊鏈平台完整系統架構</title>
+<desc>依本機 Nuxt 前端及相鄰 Spring Boot 後端原始碼整理。實線表示已存在的程式呼叫，虛線表示尚待前端串接的後端 REST API。</desc>
+<defs>
+<marker id="blue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1 L11,6 L1,11 Z" fill="#2465c7"/></marker>
+<marker id="blue-start" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M11,1 L1,6 L11,11 Z" fill="#2465c7"/></marker>
+<marker id="teal" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1 L11,6 L1,11 Z" fill="#087d77"/></marker>
+<marker id="teal-start" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M11,1 L1,6 L11,11 Z" fill="#087d77"/></marker>
+<marker id="purple" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1 L11,6 L1,11 Z" fill="#7653b4"/></marker>
+<marker id="purple-start" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M11,1 L1,6 L11,11 Z" fill="#7653b4"/></marker>
+<marker id="amber" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1 L11,6 L1,11 Z" fill="#ac6714"/></marker>
+<marker id="amber-start" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M11,1 L1,6 L11,11 Z" fill="#ac6714"/></marker>
+</defs>
+<g font-family="Microsoft JhengHei, Segoe UI, sans-serif">
+<rect x="0" y="0" width="3200" height="2540" rx="0" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<rect x="0" y="0" width="3200" height="16" rx="0" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="65" y="100" font-size="61" fill="#172a43" font-weight="700">NEXUS  區塊鏈平台完整架構</text>
+<text x="68" y="153" font-size="30" fill="#50617a" font-weight="400">前端互動、API 示範、AI Agent、RAG、雙層記憶與 Ethereum 節點</text>
+<text x="68" y="198" font-size="24" fill="#50617a" font-weight="400">原始碼快照  2026-12-21  ·  本機設定預設值；不代表服務已啟動</text>
+<polyline points="2060,105 2130,105" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)"  />
+<text x="2148" y="114" font-size="24" fill="#50617a" font-weight="400">程式已存在的呼叫</text>
+<polyline points="2500,105 2570,105" fill="none" stroke="#ac6714" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#amber)"  stroke-dasharray="12 9"/>
+<text x="2588" y="114" font-size="24" fill="#50617a" font-weight="400">待前端串接／路由調整</text>
+<text x="2060" y="163" font-size="23" fill="#50617a" font-weight="400">箭頭表示依賴或請求方向；回應沿原通道返回</text>
+<rect x="60" y="235" width="870" height="1835" rx="20" fill="#edf4ff" stroke="#bfd3ee" stroke-width="2" />
+<rect x="1050" y="235" width="1250" height="1835" rx="20" fill="#edf8f5" stroke="#b8dcd1" stroke-width="2" />
+<rect x="2420" y="235" width="720" height="1835" rx="20" fill="#f3f0fa" stroke="#d1c6e5" stroke-width="2" />
+<text x="90" y="289" font-size="35" fill="#2465c7" font-weight="700">01  Nuxt 前端專案</text>
+<text x="1080" y="289" font-size="35" fill="#087d77" font-weight="700">02  Spring Boot 外部後端</text>
+<text x="2450" y="289" font-size="35" fill="#7653b4" font-weight="700">03  資料與基礎服務</text>
+<rect x="90" y="330" width="810" height="150" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="90" y="350" width="6" height="110" rx="3" fill="#2465c7" stroke="none" stroke-width="2" />
+<text x="117" y="375" font-size="31" fill="#2465c7" font-weight="700">瀏覽器 → Nuxt 4 / Vue 3</text>
+<text x="117" y="416" font-size="25" fill="#50617a" font-weight="400">localhost:3000 · Vue Router · TypeScript</text>
+<text x="117" y="451" font-size="25" fill="#50617a" font-weight="400">app/app.vue → NuxtPage · ClientOnly 聊天掛載</text>
+<rect x="90" y="520" width="810" height="260" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="90" y="540" width="6" height="220" rx="3" fill="#2465c7" stroke="none" stroke-width="2" />
+<text x="117" y="565" font-size="31" fill="#2465c7" font-weight="700">頁面與共用元件</text>
+<text x="117" y="606" font-size="24" fill="#50617a" font-weight="400">/ 首頁 → /blockMain 交易工作空間</text>
+<text x="117" y="641" font-size="24" fill="#50617a" font-weight="400">/blockAdmin 管理介面 · /gatewayDemo API 示範</text>
+<text x="117" y="676" font-size="24" fill="#50617a" font-weight="400">帳戶編輯／註冊／約定帳戶／特約帳戶 Modal</text>
+<text x="117" y="711" font-size="24" fill="#50617a" font-weight="400">Three.js 場景 · 背景影片 · app/css · public/</text>
+<text x="117" y="746" font-size="24" fill="#50617a" font-weight="400">/blockAccountMain 與部分流程頁為 UI 原型</text>
+<rect x="90" y="830" width="810" height="210" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="90" y="850" width="6" height="170" rx="3" fill="#2465c7" stroke="none" stroke-width="2" />
+<text x="117" y="875" font-size="31" fill="#2465c7" font-weight="700">Pinia：wallet 狀態與登出協調</text>
+<text x="117" y="916" font-size="24" fill="#50617a" font-weight="400">錢包地址／餘額／帳戶／公司／VIP／約定帳戶</text>
+<text x="117" y="951" font-size="24" fill="#50617a" font-weight="400">connectWallet() 為前端模擬；管理資料存在記憶體</text>
+<text x="117" y="986" font-size="24" fill="#50617a" font-weight="400">chatLogout.ts 等待所有助手保存成功後才清除狀態</text>
+<rect x="90" y="1095" width="810" height="300" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="90" y="1115" width="6" height="260" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="117" y="1140" font-size="31" fill="#087d77" font-weight="700">LlmChat.vue：兩個獨立聊天實例</text>
+<text x="117" y="1181" font-size="24" fill="#50617a" font-weight="400">主助手 +「其他業務」視窗：各自 WebSocket／歷史</text>
+<text x="117" y="1216" font-size="24" fill="#50617a" font-weight="400">chat + memory.open/list/load/older/new/logout</text>
+<text x="117" y="1251" font-size="24" fill="#50617a" font-weight="400">接收 delta / done / error；可重連、切換歷史主題</text>
+<text x="117" y="1286" font-size="24" fill="#50617a" font-weight="400">其他業務送出 businessType=&quot;其他業務&quot;</text>
+<text x="117" y="1321" font-size="24" fill="#50617a" font-weight="400">localStorage 僅存 demo 識別碼；不存聊天全文</text>
+<text x="117" y="1356" font-size="24" fill="#50617a" font-weight="400">直接連線 :8080/ws/chat，未經 Nitro 代理</text>
+<rect x="90" y="1455" width="810" height="210" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="90" y="1475" width="6" height="170" rx="3" fill="#2465c7" stroke="none" stroke-width="2" />
+<text x="117" y="1500" font-size="31" fill="#2465c7" font-weight="700">應用程式內的 ApiGateway</text>
+<text x="117" y="1541" font-size="23" fill="#50617a" font-weight="400">useApiGateway → Nuxt plugin → ApiGateway.call</text>
+<text x="117" y="1576" font-size="23" fill="#50617a" font-weight="400">TransferModule (POST) · UserModule / BlockModule (GET)</text>
+<text x="117" y="1611" font-size="23" fill="#50617a" font-weight="400">$fetch · retry:0 · shared/types/blockchain.ts 型別契約</text>
+<rect x="90" y="1725" width="810" height="260" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="90" y="1745" width="6" height="220" rx="3" fill="#2465c7" stroke="none" stroke-width="2" />
+<text x="117" y="1770" font-size="31" fill="#2465c7" font-weight="700">Nitro Server：本專案的 /api/demo</text>
+<text x="117" y="1811" font-size="24" fill="#50617a" font-weight="400">GET /users · GET /blocks · POST /transfers</text>
+<text x="117" y="1846" font-size="24" fill="#50617a" font-weight="400">demoValidation.ts 驗證參數；回傳示範資料</text>
+<text x="117" y="1881" font-size="24" fill="#50617a" font-weight="400">沒有資料庫、簽署或廣播鏈上交易</text>
+<text x="117" y="1916" font-size="24" fill="#50617a" font-weight="400">blockMain 目前查區塊；轉帳按鈕僅開啟預覽</text>
+<text x="117" y="1951" font-size="24" fill="#50617a" font-weight="400">gatewayDemo 可呼叫三種模組的示範 API</text>
+<rect x="1090" y="330" width="1170" height="180" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="1090" y="350" width="6" height="140" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="1117" y="375" font-size="31" fill="#087d77" font-weight="700">WebSocket 入口：ChatSocketConfig / ChatSocketHandler</text>
+<text x="1117" y="416" font-size="25" fill="#50617a" font-weight="400">localhost:8080/ws/chat · Origin 檢查 · chat / memory.* 訊息分流</text>
+<text x="1117" y="451" font-size="25" fill="#50617a" font-weight="400">串流、逾時、中斷與儲存協調；登入背景採欄位白名單</text>
+<text x="1117" y="486" font-size="25" fill="#50617a" font-weight="400">聊天室與 Agent 同屬主專案；ai_springagent 子專案未接入此流程</text>
+<rect x="1090" y="570" width="1170" height="210" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="1090" y="590" width="6" height="170" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="1117" y="615" font-size="31" fill="#087d77" font-weight="700">AgentHarness：功能分類與知識問答</text>
+<text x="1117" y="656" font-size="25" fill="#50617a" font-weight="400">AgentApiCatalog + AgentAccessPolicy：判斷 API、參數與角色範圍</text>
+<text x="1117" y="691" font-size="25" fill="#50617a" font-weight="400">主助手：功能路由／一般聊天；其他業務：RAG 檢索與答案組裝</text>
+<text x="1117" y="726" font-size="25" fill="#50617a" font-weight="400">另提供 /api/agent/operations、/route、/dispatch</text>
+<text x="1117" y="761" font-size="25" fill="#50617a" font-weight="400">API 分類只產生計畫；不自動執行轉帳、管理或其他業務 API</text>
+<rect x="1090" y="850" width="1170" height="245" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="1090" y="870" width="6" height="205" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="1117" y="895" font-size="31" fill="#087d77" font-weight="700">ChatMemoryService：短期與長期記憶協調</text>
+<text x="1117" y="936" font-size="25" fill="#50617a" font-weight="400">RedisChatMemoryStore 保存近期對話／背景／待寫回狀態</text>
+<text x="1117" y="971" font-size="25" fill="#50617a" font-weight="400">WebSocket attributes 僅保留伺服器產生的 Redis key</text>
+<text x="1117" y="1006" font-size="25" fill="#50617a" font-weight="400">MySQL 保存主題、訊息、分類、索引與 RAG 對話焦點</text>
+<text x="1117" y="1041" font-size="25" fill="#50617a" font-weight="400">每輪檢查點 + 約 30 秒寫回；登出／斷線儲存與清理</text>
+<text x="1117" y="1076" font-size="25" fill="#50617a" font-weight="400">UUID 去重；保存失敗保留狀態，前端等待 saved:true</text>
+<rect x="1090" y="1165" width="1170" height="245" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="1090" y="1185" width="6" height="205" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="1117" y="1210" font-size="31" fill="#087d77" font-weight="700">RAG：多輪理解 → 檢索 → 附來源回答</text>
+<text x="1117" y="1251" font-size="25" fill="#50617a" font-weight="400">ConversationResolver / FocusTracker → QueryRewriter</text>
+<text x="1117" y="1286" font-size="25" fill="#50617a" font-weight="400">OllamaRagSearch：BGE-M3 問題向量 + MySQL 文件／段落向量</text>
+<text x="1117" y="1321" font-size="25" fill="#50617a" font-weight="400">固定模型 digest 與前處理；READY 文件 → cosine → Top-K</text>
+<text x="1117" y="1356" font-size="25" fill="#50617a" font-weight="400">RagAnswerComposer 組裝答案；OllamaAgentModel 呼叫聊天模型</text>
+<text x="1117" y="1391" font-size="25" fill="#50617a" font-weight="400">scripts/rag.mjs：文件匯入、切段、embedding 與版本管理</text>
+<rect x="1090" y="1480" width="1170" height="190" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="1090" y="1500" width="6" height="150" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="1117" y="1525" font-size="31" fill="#087d77" font-weight="700">既有 REST API：Controller → Service → Repository / RPC</text>
+<text x="1117" y="1566" font-size="25" fill="#50617a" font-weight="400">/eth/client/api · /eth/admin/api · /eth/core/api</text>
+<text x="1117" y="1601" font-size="25" fill="#50617a" font-weight="400">/api/eth/{clients,client-details,admins,logs}：CRUD</text>
+<text x="1117" y="1636" font-size="25" fill="#50617a" font-weight="400">使用者／平台／節點管理已有實作；部分交易／部署仍為模擬</text>
+<rect x="1090" y="1740" width="550" height="245" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="1090" y="1760" width="6" height="205" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="1117" y="1785" font-size="31" fill="#087d77" font-weight="700">業務資料與整合</text>
+<text x="1117" y="1826" font-size="23" fill="#50617a" font-weight="400">Spring Data JPA / JdbcTemplate</text>
+<text x="1117" y="1861" font-size="23" fill="#50617a" font-weight="400">User / Platform / Node 服務</text>
+<text x="1117" y="1896" font-size="23" fill="#50617a" font-weight="400">AuthTokenService → Redis</text>
+<text x="1117" y="1931" font-size="23" fill="#50617a" font-weight="400">KafkaTemplate / KafkaListener</text>
+<text x="1117" y="1966" font-size="23" fill="#50617a" font-weight="400">OpenAPI / 日誌 / 例外處理</text>
+<rect x="1710" y="1740" width="550" height="245" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="1710" y="1760" width="6" height="205" rx="3" fill="#087d77" stroke="none" stroke-width="2" />
+<text x="1737" y="1785" font-size="31" fill="#087d77" font-weight="700">Ethereum 存取層</text>
+<text x="1737" y="1826" font-size="23" fill="#50617a" font-weight="400">EthereumNodeRegistry</text>
+<text x="1737" y="1861" font-size="23" fill="#50617a" font-weight="400">EthereumRpcClient → JSON-RPC</text>
+<text x="1737" y="1896" font-size="23" fill="#50617a" font-weight="400">Beacon REST：節點／驗證者狀態</text>
+<text x="1737" y="1931" font-size="23" fill="#50617a" font-weight="400">AdminContractApi：eth_call</text>
+<text x="1737" y="1966" font-size="23" fill="#50617a" font-weight="400">Admin.test() 唯讀合約呼叫</text>
+<rect x="2450" y="330" width="660" height="270" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="2450" y="350" width="6" height="230" rx="3" fill="#7653b4" stroke="none" stroke-width="2" />
+<text x="2477" y="375" font-size="31" fill="#7653b4" font-weight="700">Ollama · localhost:11434</text>
+<text x="2477" y="416" font-size="23" fill="#50617a" font-weight="400">POST /api/chat：聊天／分類／答案</text>
+<text x="2477" y="451" font-size="23" fill="#50617a" font-weight="400">目前預設聊天模型：</text>
+<text x="2477" y="486" font-size="23" fill="#50617a" font-weight="400">hf.co/prism-ml/Bonsai-27B-gguf:Q1_0</text>
+<text x="2477" y="521" font-size="23" fill="#50617a" font-weight="400">POST /api/embed：bge-m3:latest</text>
+<text x="2477" y="556" font-size="23" fill="#50617a" font-weight="400">1024 維；模型可由環境變數覆寫</text>
+<rect x="2450" y="850" width="660" height="245" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="2450" y="870" width="6" height="205" rx="3" fill="#7653b4" stroke="none" stroke-width="2" />
+<text x="2477" y="895" font-size="31" fill="#7653b4" font-weight="700">Redis · localhost:6379</text>
+<text x="2477" y="936" font-size="24" fill="#50617a" font-weight="400">聊天短期狀態與待寫回內容</text>
+<text x="2477" y="971" font-size="24" fill="#50617a" font-weight="400">ChatMemoryStore / Redis CAS 更新</text>
+<text x="2477" y="1006" font-size="24" fill="#50617a" font-weight="400">AuthTokenService token 儲存</text>
+<text x="2477" y="1041" font-size="24" fill="#50617a" font-weight="400">前端目前仍使用模擬錢包登入</text>
+<text x="2477" y="1076" font-size="24" fill="#50617a" font-weight="400">Redis 並非長期聊天資料庫</text>
+<rect x="2450" y="1165" width="660" height="325" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="2450" y="1185" width="6" height="285" rx="3" fill="#7653b4" stroke="none" stroke-width="2" />
+<text x="2477" y="1210" font-size="31" fill="#7653b4" font-weight="700">MySQL 8.4 · eth20</text>
+<text x="2477" y="1251" font-size="23" fill="#50617a" font-weight="400">user_accounts / platform_accounts</text>
+<text x="2477" y="1286" font-size="23" fill="#50617a" font-weight="400">blockchain_nodes / eth_client*</text>
+<text x="2477" y="1321" font-size="23" fill="#50617a" font-weight="400">eth_admin / eth_log</text>
+<text x="2477" y="1356" font-size="23" fill="#50617a" font-weight="400">chat_memory_conversation</text>
+<text x="2477" y="1391" font-size="23" fill="#50617a" font-weight="400">chat_memory_message</text>
+<text x="2477" y="1426" font-size="23" fill="#50617a" font-weight="400">rag_knowledge_base → rag_document</text>
+<text x="2477" y="1461" font-size="23" fill="#50617a" font-weight="400">→ rag_chunk → rag_embedding (JSON)</text>
+<rect x="2450" y="1555" width="660" height="255" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="2450" y="1575" width="6" height="215" rx="3" fill="#7653b4" stroke="none" stroke-width="2" />
+<text x="2477" y="1600" font-size="31" fill="#7653b4" font-weight="700">Ethereum PoS 節點與合約</text>
+<text x="2477" y="1641" font-size="24" fill="#50617a" font-weight="400">node-1：RPC :8545 / Beacon :3500</text>
+<text x="2477" y="1676" font-size="24" fill="#50617a" font-weight="400">node-2：RPC :8546 / Beacon :3501</text>
+<text x="2477" y="1711" font-size="24" fill="#50617a" font-weight="400">預設 chain ID：32382</text>
+<text x="2477" y="1746" font-size="24" fill="#50617a" font-weight="400">節點資訊／同步／驗證者／唯讀合約</text>
+<text x="2477" y="1781" font-size="24" fill="#50617a" font-weight="400">實際連線依環境與節點啟動狀態</text>
+<rect x="2450" y="1870" width="660" height="155" rx="18" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<rect x="2450" y="1890" width="6" height="115" rx="3" fill="#7653b4" stroke="none" stroke-width="2" />
+<text x="2477" y="1915" font-size="31" fill="#7653b4" font-weight="700">Kafka · localhost:9092</text>
+<text x="2477" y="1956" font-size="24" fill="#50617a" font-weight="400">test-topic：發送／監聽示範訊息</text>
+<text x="2477" y="1991" font-size="24" fill="#50617a" font-weight="400">local profile 預設停用 listener</text>
+<polyline points="495,480 495,520" fill="none" stroke="#2465c7" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#blue)"  />
+<polyline points="495,780 495,830" fill="none" stroke="#2465c7" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#blue)"  />
+<polyline points="90,690 75,690 75,1555 90,1555" fill="none" stroke="#2465c7" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#blue)"  />
+<polyline points="495,1040 495,1095" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)"  />
+<rect x="515" y="1053" width="129" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="525" y="1077" font-size="21" fill="#087d77" font-weight="600">連線後掛載</text>
+<polyline points="495,1665 495,1725" fill="none" stroke="#2465c7" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#blue)"  />
+<rect x="510" y="1680" width="189.0" height="37" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="520" y="1705" font-size="22" fill="#2465c7" font-weight="600">預設 /api/demo</text>
+<polyline points="900,1215 988,1215 988,420 1090,420" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)" marker-start="url(#teal-start)" />
+<rect x="939" y="764" width="49.3" height="38" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="949" y="790" font-size="23" fill="#087d77" font-weight="600">WS</text>
+<polyline points="900,1555 1090,1555" fill="none" stroke="#ac6714" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#amber)"  stroke-dasharray="12 9"/>
+<rect x="930" y="1511" width="87" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="940" y="1535" font-size="21" fill="#ac6714" font-weight="600">待串接</text>
+<polyline points="1680,510 1680,570" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)"  />
+<rect x="1692" y="526" width="108" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="1702" y="550" font-size="21" fill="#087d77" font-weight="600">功能分流</text>
+<polyline points="1090,460 1071,460 1071,970 1090,970" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)"  />
+<polyline points="2260,710 2280,710 2280,1135 2080,1135 2080,1165" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)"  />
+<rect x="1980" y="1100" width="108" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="1990" y="1124" font-size="21" fill="#087d77" font-weight="600">其他業務</text>
+<polyline points="2260,650 2355,650 2355,455 2450,455" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)"  />
+<rect x="2300" y="406" width="58.650000000000006" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="2310" y="430" font-size="21" fill="#7653b4" font-weight="600">LLM</text>
+<polyline points="2260,970 2450,970" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)" marker-start="url(#purple-start)" />
+<rect x="2295" y="923" width="66" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="2305" y="947" font-size="21" fill="#7653b4" font-weight="600">狀態</text>
+<polyline points="2260,1230 2450,1230" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)" marker-start="url(#purple-start)" />
+<rect x="2300" y="1183" width="58.650000000000006" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="2310" y="1207" font-size="21" fill="#7653b4" font-weight="600">SQL</text>
+<polyline points="2260,1350 2390,1350 2390,560 2450,560" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)"  />
+<rect x="2300" y="1078" width="79.0" height="35" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="2310" y="1101" font-size="20" fill="#7653b4" font-weight="600">embed</text>
+<polyline points="1680,1095 1680,1125 2325,1125 2325,1425 2450,1425" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)"  />
+<rect x="2327" y="1376" width="66" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="2337" y="1400" font-size="21" fill="#7653b4" font-weight="600">寫回</text>
+<polyline points="1680,1670 1680,1705 1365,1705 1365,1740" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)"  />
+<polyline points="1680,1705 1985,1705 1985,1740" fill="none" stroke="#087d77" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#teal)"  />
+<polyline points="1640,1820 1675,1820 1675,1690 2320,1690 2320,1465 2450,1465" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)"  />
+<rect x="2320" y="1496" width="58.650000000000006" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="2330" y="1520" font-size="21" fill="#7653b4" font-weight="600">JPA</text>
+<polyline points="2260,1810 2370,1810 2370,1680 2450,1680" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)"  />
+<rect x="2298" y="1631" width="58.650000000000006" height="36" rx="6" fill="#f5f8fc" stroke="none" stroke-width="2" />
+<text x="2308" y="1655" font-size="21" fill="#7653b4" font-weight="600">RPC</text>
+<polyline points="1640,1955 1675,1955 1675,2038 2370,2038 2370,1950 2450,1950" fill="none" stroke="#7653b4" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#purple)"  />
+<rect x="60" y="2120" width="3080" height="330" rx="20" fill="#ffffff" stroke="#d5deea" stroke-width="2" />
+<text x="90" y="2175" font-size="33" fill="#172a43" font-weight="700">架構範圍與目前串接狀態</text>
+<text x="90" y="2225" font-size="25" fill="#50617a" font-weight="400">① 本專案是 Nuxt 前端 + Nitro 示範 API；Spring Boot 來源位於相鄰的 sprinboot_Eth2.0_BlockChain 專案，以上以目前原始碼為準。</text>
+<text x="90" y="2267" font-size="25" fill="#50617a" font-weight="400">② API_BASE 預設為 /api/demo。Spring Boot 的路徑、參數與回傳契約不同，需實作轉接；僅修改 baseURL 並不足以完成串接。</text>
+<text x="90" y="2309" font-size="25" fill="#50617a" font-weight="400">③ 前端錢包連線與餘額為模擬，blockMain 的轉帳流程目前只預覽；Agent 只分類 API 或執行唯讀 RAG，不會代為廣播交易。</text>
+<text x="90" y="2351" font-size="25" fill="#50617a" font-weight="400">④ 部分 docs/chat-*、docs/rag-design.md 為舊版說明；外部後端目前已有 Redis 記憶、BGE-M3 檢索與可配置的 Bonsai 聊天模型。</text>
+<text x="90" y="2393" font-size="25" fill="#50617a" font-weight="400">⑤ 圖中為程式依賴與本機預設設定，未驗證本次服務啟動、資料庫內容或正式部署；HTTPS 環境的聊天連線需使用 wss://。</text>
+<text x="65" y="2500" font-size="23" fill="#50617a" font-weight="700">NEXUS  /  SYSTEM ARCHITECTURE</text>
+<text x="2290" y="2500" font-size="22" fill="#50617a" font-weight="400">可編輯向量圖：architecture.svg   ·   PNG：3200 × 2540</text>
+</g></svg>

@@ -2,8 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useWalletStore } from '~/stores/wallet'
 import type { BlockchainBlock } from '../../shared/types/blockchain'
-import QueryTransfer from './queryTransfer.vue'
-import AccountResModal from './accountResModal.vue'
 import '../css/blockMain.css'
 import '../css/workspaceMotion.css'
 
@@ -12,16 +10,20 @@ useSeoMeta({
   description: '集中管理錢包、合作帳戶與交易資訊。'
 })
 const walletStore = useWalletStore()
+const {
+  canAccessAdmin,
+  navigationModules,
+  activeModule,
+  canOpenModule,
+  openModule,
+  closeModule
+} = useWorkspaceModules()
 const gateway = useApiGateway()
 const partnerCompany = ref('')
 const senderAccount = ref('')
 const receiverAccount = ref('')
 const transferAmount = ref<number | null>(null)
 const searchHash = ref('')
-const showModal = ref(false)
-const showAccountEditModal = ref(false)
-const showSpecialStoreModal = ref(false)
-const showAccountResModal = ref(false)
 const receiverValidationMsg = ref('')
 const isReceiverValid = ref(false)
 const formMessage = ref('')
@@ -183,9 +185,6 @@ async function queryBlock() {
     queryPending.value = false
   }
 }
-const handleUserRegister = () => {
-  showAccountResModal.value = false
-}
 const goToTransfer = () => {
   document.querySelector('#transfer-panel')?.scrollIntoView({
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -223,24 +222,17 @@ onMounted(refreshBlock)
         <button @click="goToTransfer">
           <NexusIcon name="transfer" />資產轉帳
         </button>
-        <button :disabled="!walletStore.isConnected" @click="showModal = true">
-          <NexusIcon name="history" />交易紀錄
-        </button>
         <button
-          :disabled="!walletStore.isConnected"
-          @click="showAccountEditModal = true"
+          v-for="module in navigationModules"
+          :key="module.id"
+          :disabled="!canOpenModule(module.id)"
+          @click="openModule(module.id)"
         >
-          <NexusIcon name="wallet" />帳戶管理
-        </button>
-        <button
-          :disabled="!walletStore.isConnected"
-          @click="showSpecialStoreModal = true"
-        >
-          <NexusIcon name="users" />合作帳戶
+          <NexusIcon :name="module.icon" />{{ module.label }}
         </button>
       </nav>
       <div class="sidebar-divider" />
-      <NuxtLink to="/blockAdmin" class="sidebar-secondary"
+      <NuxtLink v-if="canAccessAdmin" to="/blockAdmin" class="sidebar-secondary"
         ><NexusIcon name="shield" :size="18" />管理員入口<NexusIcon
           name="external"
           :size="13"
@@ -308,15 +300,15 @@ onMounted(refreshBlock)
             <p>你的資產、合作夥伴與鏈上資訊，盡在此處。</p>
           </div>
           <button
-            v-if="!walletStore.isConnected"
+            v-if="!walletStore.isConnected && canOpenModule('accountRegistration')"
             class="trade-register"
-            @click="showAccountResModal = true"
+            @click="openModule('accountRegistration')"
           >
             建立帳戶<NexusIcon name="plus" :size="16" /></button
           ><button
-            v-else
+            v-else-if="canOpenModule('accountManagement')"
             class="trade-register"
-            @click="showAccountEditModal = true"
+            @click="openModule('accountManagement')"
           >
             管理我的帳戶<NexusIcon name="arrow" :size="16" />
           </button>
@@ -358,9 +350,9 @@ onMounted(refreshBlock)
                 {{ walletStore.isConnected ? '開始轉帳' : '連接錢包'
                 }}<NexusIcon name="arrow" :size="17" /></button
               ><button
-                v-if="walletStore.isConnected"
+                v-if="canOpenModule('transactionHistory')"
                 class="wallet-history-link"
-                @click="showModal = true"
+                @click="openModule('transactionHistory')"
               >
                 查看交易紀錄<NexusIcon name="external" :size="13" />
               </button>
@@ -699,19 +691,7 @@ onMounted(refreshBlock)
         </footer>
       </main>
     </div>
-    <QueryTransfer :isOpen="showModal" @close="showModal = false" />
-    <AccountEditModal
-      :isOpen="showAccountEditModal"
-      @close="showAccountEditModal = false"
-    />
-    <SpecialStoreModal
-      :isOpen="showSpecialStoreModal"
-      @close="showSpecialStoreModal = false"
-    />
-    <AccountResModal
-      v-model:isVisible="showAccountResModal"
-      @register="handleUserRegister"
-    />
+    <WorkspaceModuleHost :module="activeModule" @close="closeModule" />
     <dialog
       ref="preview"
       class="trade-preview"

@@ -2,6 +2,8 @@
 import { ref, watch } from 'vue'
 import { useWalletStore } from '~/stores/wallet'
 import '../css/accountEditModal.css'
+const feedback = useFeedback()
+
 
 const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits(['close'])
@@ -29,14 +31,14 @@ const loadData = () => {
       email: walletStore.userInfo?.email || '',
       address: walletStore.userInfo?.address || ''
     }
-    alert('🔄 已成功帶出最新使用者資料！')
+    void feedback.success('已成功帶出最新使用者資料！')
   }
 }
 
 // 送出：將修改後的表單資料存回全域 state (實務上這裡會是 API 請求)
 const submitData = () => {
   if (formData.value.password !== formData.value.confirmPassword) {
-    alert('❌ 密碼與確認密碼不相符，請重新輸入！')
+    void feedback.error('密碼與確認密碼不相符，請重新輸入！')
     return
   }
   
@@ -50,7 +52,7 @@ const submitData = () => {
     password: formData.value.password || walletStore.userInfo.password
   }
 
-  alert('✅ 使用者資料修改成功！')
+  void feedback.success('使用者資料修改成功！')
   closeModal()
 }
 

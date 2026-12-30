@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { useWalletStore } from '~/stores/wallet'
+import { watch } from 'vue'
 const wallet = useWalletStore()
+watch(() => wallet.isConnected, (connected, previous) => {
+  if (import.meta.client && previous && !connected) void $fetch('/api/admin/logout', { method: 'POST', retry: 0 }).catch(() => {})
+})
 </script>
 
 <template>
   <NuxtRouteAnnouncer />
   <NuxtPage />
   <ClientOnly>
+    <AppFeedback />
     <p v-if="wallet.logoutPending" class="chat-save-notice" role="status">正在儲存聊天紀錄並登出…</p>
     <p v-if="wallet.logoutError" class="chat-save-notice" role="alert">{{ wallet.logoutError }}</p>
-    <LlmChat v-if="wallet.isConnected" :key="`${wallet.userInfo.account}:${wallet.walletAddress}`" :user-context="{ account: wallet.userInfo.account, level: wallet.userInfo.level, walletAddress: wallet.walletAddress, isConnected: wallet.isConnected }" />
+    <WorkspaceGlobalModules />
   </ClientOnly>
 </template>
 

@@ -2,6 +2,8 @@
 import '../css/accountResModal.css'
 
 import { ref, watch } from 'vue';
+const feedback = useFeedback()
+
 
 const props = defineProps({
   isVisible: {
@@ -34,7 +36,7 @@ const closeModal = () => {
 
 const handleRegister = () => {
   if (form.value.password !== form.value.confirmPassword) {
-    alert('兩次輸入的密碼不一致，請重新確認！');
+    void feedback.error('兩次輸入的密碼不一致，請重新確認！');
     return;
   }
   emit('register', { ...form.value });

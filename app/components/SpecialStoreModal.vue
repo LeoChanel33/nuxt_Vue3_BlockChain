@@ -2,6 +2,8 @@
 import { ref, computed } from 'vue'
 import { useWalletStore } from '~/stores/wallet'
 import '../css/specialStoreModal.css'
+const feedback = useFeedback()
+
 
 const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits(['close'])
@@ -49,7 +51,7 @@ const resetForm = () => {
 // 開啟新增特約帳號彈窗
 const openNewVipModal = () => {
   if (!selectedCompanyId.value) {
-    alert('⚠️ 請先選擇合作公司！')
+    void feedback.error('請先選擇合作公司！')
     return
   }
   newVipName.value = ''
@@ -67,10 +69,10 @@ const confirmCreateNewVip = () => {
       accounts: []
     })
     selectedVipId.value = vipId
-    alert('✅ 成功建立新特約帳號！')
+    void feedback.success('成功建立新特約帳號！')
     showNewVipModal.value = false
   } else {
-    alert('⚠️ 特約帳號名稱不能為空白！')
+    void feedback.error('特約帳號名稱不能為空白！')
   }
 }
 
@@ -101,7 +103,7 @@ const fetchAccountInfo = () => {
 // 按鈕2: 確認帳號 (檢查是否有漏填，若無則開啟確認彈窗)
 const verifyAccount = () => {
   if (!selectedCompanyId.value || !selectedVipId.value || !fetchedAccount.value) {
-    alert('⚠️ 請選擇公司、選擇特約帳號，並確實點擊按鈕獲取合法帳戶資料！')
+    void feedback.error('請選擇公司、選擇特約帳號，並確實點擊按鈕獲取合法帳戶資料！')
     return
   }
   showConfirmModal.value = true
@@ -110,7 +112,7 @@ const verifyAccount = () => {
 // 確認彈窗中的「確認新增」動作
 const confirmAdd = () => {
   if (!fetchedAccount.value) {
-    alert('❌ 錯誤：尚未獲取合法帳戶，請重新操作。')
+    void feedback.error('錯誤：尚未獲取合法帳戶，請重新操作。')
     showConfirmModal.value = false
     return
   }
@@ -120,7 +122,7 @@ const confirmAdd = () => {
   if (existingVip) {
     // 檢查該帳戶是否已經綁定於此特約帳號內
     if (existingVip.accounts.some(a => a.address === fetchedAccount.value!.address)) {
-      alert('⚠️ 此帳號已綁定於該特約帳號中！')
+      void feedback.error('此帳號已綁定於該特約帳號中！')
       showConfirmModal.value = false
       return
     }
@@ -133,11 +135,11 @@ const confirmAdd = () => {
       physicalAddress: fetchedAccount.value.physicalAddress
     })
   } else {
-    alert('❌ 錯誤：找不到選擇的特約帳號。')
+    void feedback.error('錯誤：找不到選擇的特約帳號。')
     return
   }
 
-  alert('✅ 成功綁定帳號！')
+  void feedback.success('成功綁定帳號！')
   showConfirmModal.value = false
   resetForm()
 }

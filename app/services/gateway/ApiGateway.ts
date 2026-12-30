@@ -5,6 +5,7 @@ export interface ApiRequest {
   method: HttpMethod
   query?: Record<string, string | number | boolean>
   body?: Record<string, unknown>
+  headers?: Record<string, string>
 }
 
 // 注入傳輸層，模組與中介站不依賴 Nuxt，也可以單獨測試。
